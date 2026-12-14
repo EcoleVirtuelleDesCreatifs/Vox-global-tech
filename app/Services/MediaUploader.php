@@ -17,22 +17,36 @@ class MediaUploader
         $dir = 'medias/'.now()->format('Y/m');
         $isImage = str_starts_with((string) $file->getMimeType(), 'image/') && $ext !== 'svg';
         $w = $h = 0;
+        $variants = [];
 
         if ($isImage && function_exists('imagecreatefromstring') && ($src = @imagecreatefromstring(file_get_contents($file->getRealPath())))) {
             [$w, $h] = [imagesx($src), imagesy($src)];
             $max = 2000;
-            if ($w > $max) {
-                $nh = (int) round($h * $max / $w);
-                $dst = imagecreatetruecolor($max, $nh);
+            if (max($w, $h) > $max) {
+                $scale = $max / max($w, $h);
+                $nw = max(1, (int) round($w * $scale));
+                $nh = max(1, (int) round($h * $scale));
+                $dst = imagecreatetruecolor($nw, $nh);
                 imagealphablending($dst, false); imagesavealpha($dst, true);
-                imagecopyresampled($dst, $src, 0, 0, 0, 0, $max, $nh, $w, $h);
-                imagedestroy($src); $src = $dst; [$w, $h] = [$max, $nh];
+                imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                imagedestroy($src); $src = $dst; [$w, $h] = [$nw, $nh];
             }
             $name = $base.'-'.Str::lower(Str::random(5)).(function_exists('imagewebp') ? '.webp' : '.jpg');
             $path = $dir.'/'.$name;
             \Storage::disk('public')->makeDirectory($dir);
             $full = \Storage::disk('public')->path($path);
             function_exists('imagewebp') ? imagewebp($src, $full, 82) : imagejpeg($src, $full, 84);
+            foreach ([480, 960] as $width) {
+                if ($width >= $w) continue;
+                $height = max(1, (int) round($h * $width / $w));
+                $thumb = imagecreatetruecolor($width, $height);
+                imagealphablending($thumb, false); imagesavealpha($thumb, true);
+                imagecopyresampled($thumb, $src, 0, 0, 0, 0, $width, $height, $w, $h);
+                $variant = $dir.'/'.pathinfo($name, PATHINFO_FILENAME).'-'.$width.'.'.pathinfo($name, PATHINFO_EXTENSION);
+                function_exists('imagewebp') ? imagewebp($thumb, \Storage::disk('public')->path($variant), 78) : imagejpeg($thumb, \Storage::disk('public')->path($variant), 80);
+                imagedestroy($thumb);
+                $variants[$width] = $variant;
+            }
             imagedestroy($src);
             $mime = function_exists('imagewebp') ? 'image/webp' : 'image/jpeg';
         } else {
@@ -44,7 +58,7 @@ class MediaUploader
         return Media::create([
             'name' => $name, 'path' => $path, 'type' => $isImage || $ext === 'svg' ? 'Image' : 'Document', 'mime' => $mime,
             'size' => (int) ceil(\Storage::disk('public')->size($path) / 1024), 'width' => $w, 'height' => $h,
-            'alt' => $alt, 'tone' => random_int(0, 3), 'user_id' => $user?->id,
+            'alt' => $alt, 'variants' => $variants, 'tone' => random_int(0, 3), 'user_id' => $user?->id,
         ]);
     }
 }

@@ -1,30 +1,35 @@
 @extends('layouts.admin')
 @section('title', 'Publicités')
 @section('content')
-@php($open = $errors->any())
-<div class="adm-head"><div><h1>Publicités</h1><p class="muted mb-0">{{ $slots->count() }} emplacements · {{ $running->count() }} campagne(s) en diffusion · une campagne active par emplacement. L’annonceur et la régie sont prévenus par e-mail 3 jours avant la fin.</p></div>
-  <button class="btn btn-red" type="button" data-toggle="new-camp">Nouvelle campagne</button></div>
+<div class="adm-head"><div><h1>Publicités</h1><p class="muted mb-0">{{ $slots->count() }} emplacements · {{ $running->flatten()->count() }} annonce(s) en diffusion · plusieurs annonceurs par emplacement, en carrousel minuté. La régie et l’annonceur sont prévenus par e-mail 3 jours avant la fin.</p></div>
+  <a class="btn btn-red" href="{{ route('admin.ads.create') }}">Nouvelle campagne</a></div>
 
-<div class="panel mb-4" id="new-camp" @if (! $open) hidden @endif>
-  <h2>Nouvelle campagne</h2>
-  <form class="row g-3" method="POST" action="{{ route('admin.ads.store') }}">@csrf
-    <div class="col-md-4"><label class="form-label" for="nc-a">Annonceur</label><input id="nc-a" name="advertiser" class="form-control" value="{{ old('advertiser') }}" required maxlength="120"></div>
-    <div class="col-md-4"><label class="form-label" for="nc-s">Emplacement</label><select id="nc-s" name="slot" class="form-select" required>@foreach ($slots as $s)<option value="{{ $s->code }}" @selected(old('slot') === $s->code)>{{ $s->name }} ({{ $s->size }})</option>@endforeach</select></div>
-    <div class="col-md-4"><label class="form-label" for="nc-b">Budget (FCFA)</label><input id="nc-b" name="budget" type="number" min="0" step="1000" class="form-control" value="{{ old('budget', 0) }}"></div>
-    <div class="col-md-6"><label class="form-label" for="nc-t">Message</label><input id="nc-t" name="title" class="form-control" value="{{ old('title') }}" required maxlength="160"></div>
-    <div class="col-md-2"><label class="form-label" for="nc-c">Bouton</label><input id="nc-c" name="cta" class="form-control" value="{{ old('cta', 'Découvrir') }}" maxlength="40"></div>
-    <div class="col-md-2"><label class="form-label" for="nc-d1">Début</label><input id="nc-d1" name="starts_on" type="date" class="form-control" value="{{ old('starts_on', now()->format('Y-m-d')) }}" required></div>
-    <div class="col-md-2"><label class="form-label" for="nc-d2">Fin</label><input id="nc-d2" name="ends_on" type="date" class="form-control" value="{{ old('ends_on', now()->addDays(30)->format('Y-m-d')) }}" required></div>
-    <div class="col-12"><label class="form-label" for="nc-u">Adresse de destination</label><input id="nc-u" name="url" type="url" class="form-control" value="{{ old('url') }}" placeholder="https://site-de-l-annonceur.com"><p class="note mt-1 mb-0">Les clics passent par un lien de suivi (<code>/pub/…/clic</code>) puis redirigent vers cette adresse, avec les paramètres UTM.</p></div>
-    <div class="col-12 d-flex gap-2"><button class="btn btn-red" type="submit">Activer la campagne</button><button class="btn btn-ghost" type="button" data-toggle="new-camp">Annuler</button></div>
-  </form>
-</div>
+<form method="POST" action="{{ route('admin.ads.broadcast') }}" class="panel mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">@csrf @method('PUT')
+  <input type="hidden" name="on" value="{{ setting('ads_on') ? 0 : 1 }}">
+  <p class="mb-0"><strong>Diffusion sur le site :</strong> <span class="status {{ setting('ads_on') ? 'ok' : 'draft' }}">{{ setting('ads_on') ? 'Activée' : 'Désactivée' }}</span>
+    <span class="muted">{{ setting('ads_on') ? 'Les campagnes en cours s’affichent.' : 'Aucune annonce n’apparaît, même si des campagnes sont en cours.' }}</span></p>
+  <button class="btn {{ setting('ads_on') ? 'btn-ghost' : 'btn-red' }}" type="submit" @if (setting('ads_on')) data-confirm="Désactiver toutes les publicités du site ?" @endif>{{ setting('ads_on') ? 'Désactiver la diffusion' : 'Activer la diffusion' }}</button>
+</form>
 
 <div class="slots">
   @foreach ($slots as $s)
-    @php($c = $running->get($s->code))
-    <div class="slot-card"><div class="slot-prev sp-{{ $s->code }}"><span>{{ $s->size }}</span></div><h3>{{ $s->name }}</h3><p class="meta">{{ $s->location }}</p>
-      <p class="mb-0 {{ $c ? 'ok-t' : 'muted' }}">{{ $c ? 'Occupé : '.$c->advertiser.' (jusqu’au '.$c->ends_on?->format('d/m').')' : 'Libre : « Votre publicité ici »' }}</p></div>
+    @php($live = $running->get($s->code, collect()))
+    <div class="slot-card">
+      <div class="slot-prev sp-{{ $s->code }}"><span>{{ $s->size }}</span></div>
+      <h3>{{ $s->name }}</h3><p class="meta">{{ $s->location }}</p>
+      <p class="mb-2 {{ $live->isNotEmpty() ? 'ok-t' : 'muted' }}">
+        @if ($live->isEmpty()) Libre : « Votre publicité ici »
+        @else {{ $live->count() }} annonce(s) en rotation · {{ $live->pluck('advertiser')->unique()->implode(', ') }}@endif
+      </p>
+      <button class="mini-btn" type="button" data-toggle="rot-{{ $s->code }}" aria-expanded="false" aria-controls="rot-{{ $s->code }}">Rotation : {{ $s->rotation_seconds }} s · {{ $s->rotation_order === 'priorite' ? 'priorité' : 'aléatoire' }}</button>
+      <a class="mini-btn" href="{{ route('admin.ads.create', ['emplacement' => $s->code]) }}">Ajouter</a>
+      <form id="rot-{{ $s->code }}" class="row g-2 mt-2" method="POST" action="{{ route('admin.ads.slot', $s) }}" hidden>@csrf @method('PUT')
+        <div class="col-6"><label class="form-label" for="rs-{{ $s->code }}">Durée par annonce (s)</label><input id="rs-{{ $s->code }}" name="rotation_seconds" type="number" min="3" max="60" class="form-control" value="{{ $s->rotation_seconds }}" required></div>
+        <div class="col-6"><label class="form-label" for="rm-{{ $s->code }}">Annonces max.</label><input id="rm-{{ $s->code }}" name="max_ads" type="number" min="1" max="12" class="form-control" value="{{ $s->max_ads }}" required></div>
+        <div class="col-12"><label class="form-label" for="ro-{{ $s->code }}">Ordre de passage</label><select id="ro-{{ $s->code }}" name="rotation_order" class="form-select">@foreach (\App\Models\AdSlot::ORDERS as $k => $label)<option value="{{ $k }}" @selected($s->rotation_order === $k)>{{ $label }}</option>@endforeach</select></div>
+        <div class="col-12"><button class="btn btn-red btn-sm" type="submit">Enregistrer la rotation</button></div>
+      </form>
+    </div>
   @endforeach
 </div>
 
@@ -34,21 +39,26 @@
   <p class="note mb-0">Total engagé : <strong>{{ fcfa($revenue->sum('v')) }}</strong></p></div>
 
 <div class="panel p-0 mt-4"><div class="table-wrap"><table class="tbl">
-  <thead><tr><th>Annonceur</th><th>Emplacement</th><th>Période</th><th class="num">Budget</th><th class="num">Impressions</th><th class="num">Clics</th><th class="num">CTR</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+  <thead><tr><th>Annonce</th><th>Emplacement</th><th>Période</th><th class="num">Poids</th><th class="num">Budget</th><th class="num">Impressions</th><th class="num">Clics</th><th class="num">CTR</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   @forelse ($campaigns as $c)
-    @php($live = $running->has($c->slot) && $running->get($c->slot)->id === $c->id)
+    @php($live = $running->get($c->slot, collect())->contains('id', $c->id))
     <tr class="{{ $c->active ? '' : 'dim' }}">
-      <td><strong>{{ $c->advertiser }}</strong><div class="meta">{{ $c->title }}@if ($c->url) · <a href="{{ $c->url }}" target="_blank" rel="noopener">destination</a>@endif</div></td>
+      <td><div class="ad-row">
+        @if ($c->hasVisual())<img class="ad-thumb" src="{{ $c->imageUrl() }}" alt="" width="96" height="40" loading="lazy">@else<span class="ad-thumb txt" aria-hidden="true">Aa</span>@endif
+        <div><strong>{{ $c->advertiser }}</strong><div class="meta">{{ \App\Models\Campaign::FORMATS[$c->format] ?? $c->format }} · {{ \Illuminate\Support\Str::limit($c->title, 60) }}@if ($c->url) · <a href="{{ $c->url }}" target="_blank" rel="noopener">destination</a>@endif</div></div>
+      </div></td>
       <td>{{ $c->adSlot?->name ?? $c->slot }}</td>
       <td class="nowrap">{{ $c->starts_on?->format('d/m/Y') }} → {{ $c->ends_on?->format('d/m/Y') }}</td>
-      <td class="num">{{ nf($c->budget) }}</td><td class="num">{{ nf($c->impressions) }}</td><td class="num">{{ nf($c->clicks) }}</td>
+      <td class="num">{{ $c->weight }}</td>
+      <td class="num">{{ nf($c->budget) }}</td><td class="num">{{ nf($c->impressions) }}@if ($c->max_impressions)<div class="meta">/ {{ nf($c->max_impressions) }}</div>@endif</td><td class="num">{{ nf($c->clicks) }}</td>
       <td class="num">{{ str_replace('.', ',', number_format($c->ctr(), 2)) }} %</td>
-      <td><form method="POST" action="{{ route('admin.ads.toggle', $c) }}" class="inline-form">@csrf<button type="submit" class="status {{ $c->active ? ($live ? 'ok' : 'sched') : 'draft' }}" title="{{ $c->active && ! $live ? 'Active mais hors période de diffusion' : 'Changer l’état' }}">{{ $c->active ? ($live ? 'En diffusion' : 'Active (hors période)') : 'En pause' }}</button></form></td>
-      <td><form method="POST" action="{{ route('admin.ads.destroy', $c) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer la campagne {{ $c->advertiser }} ?">Supprimer</button></form></td>
+      <td><form method="POST" action="{{ route('admin.ads.toggle', $c) }}" class="inline-form">@csrf<button type="submit" class="status {{ $c->active ? ($live ? 'ok' : 'sched') : 'draft' }}" title="{{ $c->active && ! $live ? 'Active mais hors période ou plafond atteint' : 'Changer l’état' }}">{{ $c->active ? ($live ? 'En diffusion' : 'Active (hors période)') : 'En pause' }}</button></form></td>
+      <td class="nowrap"><a class="mini-btn" href="{{ route('admin.ads.edit', $c) }}">Modifier</a>
+        <form method="POST" action="{{ route('admin.ads.destroy', $c) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer la campagne {{ $c->advertiser }} ?">Supprimer</button></form></td>
     </tr>
   @empty
-    <tr><td colspan="9" class="text-center muted py-4">Aucune campagne. Les espaces affichent « Votre publicité ici » avec un lien vers la page Annoncer.</td></tr>
+    <tr><td colspan="10" class="text-center muted py-4">Aucune campagne. Les espaces affichent « Votre publicité ici » avec un lien vers la page Annoncer.</td></tr>
   @endforelse
   </tbody></table></div></div>
 @endsection

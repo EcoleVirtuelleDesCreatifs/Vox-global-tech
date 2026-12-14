@@ -218,7 +218,8 @@ class AdminTest extends TestCase
         $this->post(route('admin.ads.store'), ['advertiser' => 'Wave', 'slot' => $slot->code, 'title' => 'Envoyez de l’argent sans frais', 'cta' => 'Télécharger', 'url' => 'https://wave.com',
             'budget' => 500000, 'starts_on' => now()->format('Y-m-d'), 'ends_on' => now()->addDays(2)->format('Y-m-d')])->assertSessionHas('ok');
         $c = Campaign::where('advertiser', 'Wave')->firstOrFail();
-        $this->assertSame(1, Campaign::where('slot', $slot->code)->where('active', true)->count());
+        $this->assertTrue($c->active);
+        $this->assertGreaterThan(1, Campaign::where('slot', $slot->code)->where('active', true)->count(), 'Plusieurs annonceurs partagent l’emplacement.');
 
         $this->get(route('campaign.click', $c))->assertRedirect();
         $this->assertSame(1, $c->fresh()->clicks);

@@ -65,7 +65,11 @@ class AppServiceProvider extends ServiceProvider
             $view->with('navRubriques', Cache::remember('vox.nav', 600, fn () => Rubrique::orderBy('position')->get()));
         });
         View::composer(['partials.ad', 'layouts.site', 'site.home', 'site.listing', 'site.article'], function ($view) {
-            $view->with('runningAds', Cache::remember('vox.ads', 120, fn () => setting('ads_on') ? Campaign::running()->get()->keyBy('slot') : collect()));
+            $request = $this->app['request'];
+            if (! $request->attributes->has('vox.runningAds')) {
+                $request->attributes->set('vox.runningAds', Cache::remember('vox.ads', 120, fn () => setting('ads_on') ? Campaign::running()->get()->groupBy('slot') : collect()));
+            }
+            $view->with('runningAds', $request->attributes->get('vox.runningAds'));
         });
         View::composer('layouts.admin', function ($view) {
             $pending = Comment::where('status', 'en attente')->count();

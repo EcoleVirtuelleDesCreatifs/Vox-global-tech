@@ -282,4 +282,43 @@
     setTimeout(function () { $$('button[type="submit"], button:not([type])', f).forEach(function (b) { b.disabled = true; }); }, 0);
     setTimeout(function () { $$('button[type="submit"], button:not([type])', f).forEach(function (b) { b.disabled = false; }); }, 8000);
   });
+
+  /* ---------- Formulaire de campagne publicitaire : format, aperçu, dimensions ---------- */
+  var af = $("form[data-ad-form]");
+  if (af) {
+    var prev = $("[data-ad-preview]", af), slotSel = $("[data-ad-slot]", af), pimg = $("[data-prev-src]", af);
+    var fmt = function () { var c = $("[data-ad-format]:checked", af); return c ? c.value : "image"; };
+    var syncFormat = function () {
+      var f = fmt();
+      $$("[data-show-format]", af).forEach(function (b) { b.hidden = b.getAttribute("data-show-format").split(" ").indexOf(f) < 0; });
+      $("[data-prev-img]", af).hidden = f === "texte"; $("[data-prev-txt]", af).hidden = f !== "texte";
+      $("#ad-i").setAttribute("accept", f === "gif" ? ".gif" : ".jpg,.jpeg,.png,.webp");
+      $("#ad-im").setAttribute("accept", f === "gif" ? ".gif" : ".jpg,.jpeg,.png,.webp");
+    };
+    var syncSlot = function () {
+      var o = slotSel.options[slotSel.selectedIndex], px = (o.getAttribute("data-px") || "").split("x");
+      $("[data-ad-size]", af).textContent = o.getAttribute("data-size");
+      prev.style.setProperty("--ar", px.length === 2 ? px[0] + " / " + px[1] : "4 / 1");
+      var hint = $("[data-ad-hint]", af);
+      if (hint) hint.textContent = (px.length === 2 ? "Taille conseillée : " + px[0] * 2 + " × " + px[1] * 2 + " px (proportions " + o.getAttribute("data-size") + "). " : "Logo ou visuel libre. ") + "JPG/PNG/WebP 5 Mo max. (converti en WebP), GIF animé 2 Mo max.";
+    };
+    $$("[data-ad-format]", af).forEach(function (r) { r.addEventListener("change", syncFormat); });
+    slotSel.addEventListener("change", syncSlot);
+    $('[data-ad-file="main"]', af).addEventListener("change", function (e) {
+      var file = e.target.files[0]; if (!file) return;
+      var url = URL.createObjectURL(file); pimg.src = url; pimg.hidden = false;
+      var probe = new Image(); probe.onload = function () {
+        var o = slotSel.options[slotSel.selectedIndex], px = (o.getAttribute("data-px") || "").split("x"), hint = $("[data-ad-hint]", af);
+        if (px.length === 2 && hint) {
+          var ratio = probe.naturalWidth / probe.naturalHeight, want = px[0] / px[1], off = Math.abs(ratio - want) / want > 0.2;
+          hint.textContent = probe.naturalWidth + " × " + probe.naturalHeight + " px · " + (off ? "proportions inadaptées à l’emplacement (" + o.getAttribute("data-size") + ") : le visuel sera refusé." : "proportions adaptées.");
+          hint.classList.toggle("field-err", off);
+        }
+      }; probe.src = url;
+    });
+    [["#ad-a", "[data-prev-adv]", "Annonceur"], ["#ad-t", "[data-prev-title]", "Votre message"], ["#ad-c", "[data-prev-cta]", "Découvrir"]].forEach(function (m) {
+      var i = $(m[0], af), o = $(m[1], af); if (i && o) i.addEventListener("input", function () { o.textContent = i.value || m[2]; });
+    });
+    syncFormat(); syncSlot();
+  }
 })();

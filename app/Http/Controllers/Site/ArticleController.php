@@ -13,7 +13,7 @@ class ArticleController extends Controller
     {
         $article = Article::with(['rubrique', 'author', 'theme', 'cover'])->where('slug', $slug)->firstOrFail();
         $preview = ! $article->isLive();
-        if ($preview && ! $request->user()) {
+        if ($preview && (! $request->user()?->active || ! $request->user()->canDo('draft'))) {
             abort(404);
         }
         $request->attributes->set('vox.article', $preview ? null : $article);
@@ -33,7 +33,7 @@ class ArticleController extends Controller
             ? $article->comments()->approved()->whereNull('parent_id')->with(['replies' => fn ($q) => $q->approved()->oldest()])->oldest()->get()
             : collect();
 
-        $related = Article::published()->with(['rubrique', 'author', 'theme'])->where('id', '!=', $article->id)
+        $related = Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('id', '!=', $article->id)
             ->where(fn ($q) => $q->where('rubrique_id', $article->rubrique_id)->orWhere('theme_id', $article->theme_id))
             ->latestFirst()->limit(3)->get();
         $next = Article::published()->with('rubrique')->where('id', '!=', $article->id)

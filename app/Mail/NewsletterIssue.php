@@ -41,7 +41,7 @@ class NewsletterIssue extends Mailable
             'track' => fn (string $url) => $this->delivery ? route('nl.click', [$this->delivery->token, 'u' => $url]) : $url,
             'pixel' => $this->delivery ? route('nl.open', $this->delivery->token) : null,
             'unsubscribe' => $this->subscriber ? route('newsletter.unsubscribe', $this->subscriber->token) : route('newsletter'),
-            'sponsor' => setting('ads_on') ? \App\Models\Campaign::running()->where('slot', 'newsletter')->first() : null,
+            'sponsor' => setting('ads_on') ? \App\Models\Campaign::running()->where('slot', 'newsletter')->orderByDesc('weight')->inRandomOrder()->first() : null,
         ]);
     }
 }

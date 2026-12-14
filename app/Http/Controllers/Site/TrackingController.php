@@ -61,6 +61,18 @@ class TrackingController extends Controller
         return redirect()->away($url);
     }
 
+    /** Impression d’une annonce affichée par rotation (la première annonce est comptée au rendu de la page). */
+    public function impression(Request $r, \App\Services\Analytics $analytics)
+    {
+        $id = (int) $r->input('c');
+        if ($id > 0 && ! $r->user() && $analytics->detectBot($r->userAgent()) === null
+            && Cache::add('vox.adview.'.$id.'.'.sha1($r->ip().$r->userAgent()), 1, now()->addSeconds(20))) {
+            Campaign::running()->whereKey($id)->increment('impressions');
+        }
+
+        return response()->noContent();
+    }
+
     public function campaign(Request $r, Campaign $campaign)
     {
         $key = 'vox.adclick.'.$campaign->id.'.'.sha1($r->ip().$r->userAgent());

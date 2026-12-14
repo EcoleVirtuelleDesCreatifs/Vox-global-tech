@@ -23,8 +23,8 @@
 <meta property="og:description" content="{{ $seo->finalDescription() }}">
 <meta property="og:url" content="{{ $seo->canonical ?: url()->current() }}">
 <meta property="og:image" content="{{ $seo->image ?: asset('assets/img/og-default.png') }}">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="{{ $seo->finalTitle() }}">
+<meta property="og:image:width" content="{{ $seo->imageWidth }}"><meta property="og:image:height" content="{{ $seo->imageHeight }}">
+<meta property="og:image:alt" content="{{ $seo->imageAlt ?: $seo->finalTitle() }}">
 @foreach (array_filter($seo->meta) as $k => $v)<meta property="{{ $k }}" content="{{ $v }}">
 @endforeach
 <meta name="twitter:card" content="summary_large_image">
@@ -79,7 +79,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
         <a class="mh-cta d-none d-md-inline-flex" href="{{ route('proposer') }}">Proposer un talent</a>
       </div>
     </div>
-    @php($megaLatest = \Illuminate\Support\Facades\Cache::remember('vox.mega', 600, fn () => \App\Models\Article::published()->with('theme')->latestFirst()->get(['id', 'slug', 'title', 'rubrique_id', 'theme_id', 'published_at', 'cover_id'])->groupBy('rubrique_id')->map->take(2)))
+    @php($megaLatest = \Illuminate\Support\Facades\Cache::remember('vox.mega', 600, fn () => \App\Models\Rubrique::with(['articles' => fn ($q) => $q->published()->with(['theme', 'cover'])->latestFirst()->limit(2)->select(['id', 'slug', 'title', 'rubrique_id', 'theme_id', 'published_at', 'cover_id'])])->get()->mapWithKeys(fn ($r) => [$r->id => $r->articles])))
     @foreach ($navRubriques as $r)
     <div class="mega d-none d-lg-block" data-mega-panel="{{ $r->slug }}" hidden>
       <div class="wrap mega-in">

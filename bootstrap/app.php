@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['track' => TrackPageView::class, 'staff' => EnsureActiveStaff::class, 'maintenance' => SiteMaintenance::class]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
-        $middleware->validateCsrfTokens(except: ['collect', 'newsletter/desabonner/*']);
+        $middleware->validateCsrfTokens(except: ['collect', 'pub/vue', 'newsletter/desabonner/*']);
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

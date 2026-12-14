@@ -22,8 +22,20 @@
       <div><label class="form-label" for="e-t">Titre</label><input id="e-t" name="title" class="form-control form-control-lg {{ $errors->has('title') ? 'is-bad' : '' }}" value="{{ old('title', $a->title) }}" required maxlength="200">@error('title')<div class="field-err">{{ $message }}</div>@enderror</div>
       <div><label class="form-label" for="e-c">Chapeau</label><textarea id="e-c" name="chapo" rows="2" class="form-control {{ $errors->has('chapo') ? 'is-bad' : '' }}" maxlength="600">{{ old('chapo', $a->chapo) }}</textarea>@error('chapo')<div class="field-err">{{ $message }}</div>@enderror</div>
       <div><label class="form-label" for="e-x">Contenu</label>
-        <p class="note mb-2">Séparez les paragraphes par une ligne vide. « ## » pour un intertitre, « &gt; » pour une citation (« &gt; Texte — Auteur »), « Q : » puis « R : » pour une question-réponse d’interview.</p>
-        <textarea id="e-x" name="text" rows="18" class="form-control mono {{ $errors->has('text') ? 'is-bad' : '' }}" data-words="e-wc">{{ $text }}</textarea>
+        <div class="writing-editor" data-writing-editor data-preview-url="{{ route('admin.articles.preview') }}" data-draft-key="vox.editor.{{ auth()->id() }}.{{ $a->id ?: 'nouveau' }}">
+          <div class="writing-tools" role="group" aria-label="Mise en forme du contenu">
+            @foreach (['bold' => 'Gras', 'italic' => 'Italique', 'heading' => 'Intertitre', 'quote' => 'Citation', 'list' => 'Liste', 'numbered' => 'Liste numérotée', 'link' => 'Lien', 'image' => 'Image', 'table' => 'Tableau', 'rule' => 'Séparation', 'undo' => 'Annuler', 'redo' => 'Rétablir', 'replace' => 'Rechercher / remplacer', 'preview' => 'Aperçu', 'fullscreen' => 'Plein écran', 'restore' => 'Restaurer la copie locale'] as $cmd => $label)
+              <button type="button" class="btn btn-ghost btn-sm" data-write-command="{{ $cmd }}" @if ($cmd === 'preview') aria-pressed="false" @endif>{{ $label }}</button>
+            @endforeach
+          </div>
+          <p class="note px-3 mb-2">Sélectionnez du texte, puis utilisez les boutons. L’aperçu montre la mise en forme. Les phrases courtes et les mots courants facilitent la lecture.</p>
+          <div class="writing-columns">
+            <textarea id="e-x" name="text" rows="20" maxlength="100000" class="form-control mono {{ $errors->has('text') ? 'is-bad' : '' }}" data-words="e-wc">{{ $text }}</textarea>
+            <div class="writing-preview prose" data-writing-preview role="region" aria-label="Aperçu du contenu" hidden></div>
+          </div>
+          <p class="note px-3 py-2 mb-0" data-writing-status role="status">Ctrl/Cmd + B : gras · Ctrl/Cmd + I : italique · Ctrl/Cmd + S : enregistrer. La copie locale ne remplace pas l’enregistrement sur le site.</p>
+        </div>
+        <script src="{{ asset('assets/js/editor.js') }}?v={{ filemtime(public_path('assets/js/editor.js')) }}" defer></script>
         <div class="d-flex justify-content-between">@error('text')<div class="field-err">{{ $message }}</div>@enderror<span class="meta ms-auto"><span id="e-wc">0</span> mots · ~<span data-read>1</span> min de lecture</span></div></div>
       <div class="fiche-edit">
         <h2 class="h-sm">Référencement (SEO) et partage</h2>
@@ -62,6 +74,7 @@
         <div class="cover-prev" data-cover-prev @if ($a->cover?->url()) style="background-image:url('{{ $a->cover->url() }}')" @endif>@unless ($a->cover?->url())<span>Visuel graphique automatique</span>@endunless</div>
         <input type="file" name="cover_file" accept="image/*" class="form-control mt-2" data-cover-input aria-label="Téléverser une image de couverture">
         @if ($media->count())<select name="cover_id" class="form-select mt-2" aria-label="Choisir dans la médiathèque"><option value="">… ou choisir dans la médiathèque</option>@foreach ($media as $m)<option value="{{ $m->id }}" data-url="{{ $m->url() }}" @selected($a->cover_id == $m->id)>{{ $m->name }}</option>@endforeach</select>@endif
+        @if ($a->cover)<p class="note mt-2">{{ $a->cover->width }} × {{ $a->cover->height }} px · {{ ko($a->cover->size) }} · {{ $a->cover->mime }}<br><a href="{{ route('admin.media', ['m' => $a->cover_id]) }}">Modifier le texte alternatif, le crédit et la légende</a></p>@endif
         @if ($a->cover_id)<div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="e-rc" name="remove_cover" value="1"><label class="form-check-label" for="e-rc">Retirer la couverture</label></div>@endif
         @error('cover_file')<div class="field-err">{{ $message }}</div>@enderror</div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="e-u" name="is_featured" value="1" @checked(old('is_featured', $a->is_featured))><label class="form-check-label" for="e-u">Mettre à la une</label></div>

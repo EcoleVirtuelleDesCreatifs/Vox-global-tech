@@ -66,9 +66,9 @@ class SeoController extends Controller
                 }
                 break;
             case 'articles':
-                Article::published()->latestFirst()->select(['id', 'slug', 'updated_at', 'published_at', 'title'])->chunk(500, function ($chunk) use (&$urls) {
+                Article::published()->with('cover')->latestFirst()->select(['id', 'slug', 'updated_at', 'published_at', 'title', 'cover_id'])->chunk(500, function ($chunk) use (&$urls) {
                     foreach ($chunk as $a) {
-                        $urls[] = [$a->url(), $a->updated_at ?? $a->published_at, 'weekly', '0.8', route('og.article', $a), $a->title];
+                        $urls[] = [$a->url(), $a->updated_at ?? $a->published_at, 'weekly', '0.8', $a->cover?->url() ?: route('og.article', $a), $a->title];
                     }
                 });
                 break;
@@ -151,7 +151,7 @@ class SeoController extends Controller
 
     public function rss(?Rubrique $rubrique = null)
     {
-        $articles = Article::published()->with(['rubrique', 'author'])->when($rubrique, fn ($q) => $q->where('rubrique_id', $rubrique->id))->latestFirst()->limit(30)->get();
+        $articles = Article::published()->with(['rubrique', 'author', 'cover'])->when($rubrique, fn ($q) => $q->where('rubrique_id', $rubrique->id))->latestFirst()->limit(30)->get();
         $title = setting('name').($rubrique ? ' · '.$rubrique->name : '');
         $link = $rubrique ? route('rubrique', $rubrique) : route('home');
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/"><channel>';
@@ -164,7 +164,7 @@ class SeoController extends Controller
                 .'<pubDate>'.$a->published_at->toRssString().'</pubDate><dc:creator>'.e($a->author?->name ?? setting('name')).'</dc:creator>'
                 .'<category>'.e($a->rubrique?->name).'</category><description>'.e($a->chapo).'</description>'
                 .'<content:encoded><![CDATA['.nl2br(e($a->plainText())).']]></content:encoded>'
-                .'<media:content url="'.e(route('og.article', $a)).'" medium="image" type="image/png" width="1200" height="630"/></item>';
+                .'<media:content url="'.e($a->cover?->url() ?: route('og.article', $a)).'" medium="image" type="'.e($a->cover?->mime ?: 'image/png').'" width="'.($a->cover?->width ?: 1200).'" height="'.($a->cover?->height ?: 630).'"/></item>';
         }
 
         return response($xml.'</channel></rss>', 200, ['Content-Type' => 'application/rss+xml; charset=UTF-8']);
@@ -172,9 +172,9 @@ class SeoController extends Controller
 
     public function jsonFeed()
     {
-        $items = Article::published()->with(['author', 'rubrique'])->latestFirst()->limit(30)->get()->map(fn ($a) => [
+        $items = Article::published()->with(['author', 'rubrique', 'cover'])->latestFirst()->limit(30)->get()->map(fn ($a) => [
             'id' => $a->url(), 'url' => $a->url(), 'title' => $a->title, 'summary' => $a->chapo, 'content_text' => $a->plainText(),
-            'image' => route('og.article', $a), 'date_published' => $a->published_at->toAtomString(), 'date_modified' => optional($a->updated_at)->toAtomString(),
+            'image' => $a->cover?->url() ?: route('og.article', $a), 'date_published' => $a->published_at->toAtomString(), 'date_modified' => optional($a->updated_at)->toAtomString(),
             'authors' => [['name' => $a->author?->name, 'url' => $a->author?->url()]], 'tags' => array_values(array_filter(array_merge([$a->rubrique?->name], $a->tags ?? []))),
         ]);
 

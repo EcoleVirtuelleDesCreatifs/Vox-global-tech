@@ -26,7 +26,9 @@
     </div>
     @if ($article->status === 'brouillon')<p class="draft-note">Brouillon : cet article n’est pas visible par les lecteurs.</p>@endif
   </header>
-  <div class="wrap">@include('partials.visual', ['a' => $article, 'size' => 'hero'])</div>
+  <figure class="wrap">@include('partials.visual', ['a' => $article, 'size' => 'hero'])
+    @if ($article->cover && ($article->cover->caption || $article->cover->credit))<figcaption class="meta py-2">{{ $article->cover->caption }} @if ($article->cover->credit) Photo : @if ($article->cover->source_url)<a href="{{ $article->cover->source_url }}" target="_blank" rel="noopener noreferrer">{{ $article->cover->credit }}</a>@else{{ $article->cover->credit }}@endif @endif @if ($article->cover->license) · {{ $article->cover->license }}@endif</figcaption>@endif
+  </figure>
   <div class="wrap ap-grid">
     @php($toc = $article->toc())
     @if ($toc)
@@ -50,7 +52,7 @@
       <div class="prose">
         @php($blocks = $article->blocks())
         @foreach ($blocks as $i => $b)
-          @if (!empty($b['p']))<p class="{{ $i === 0 ? 'lead' : '' }}">{{ $b['p'] }}</p>
+          @if (!empty($b['p']))<div class="{{ $i === 0 ? 'lead' : '' }}">{!! \App\Models\Article::renderText($b['p']) !!}</div>
           @elseif (!empty($b['h']))<h2 id="blk-{{ $i }}">{{ $b['h'] }}</h2>
           @elseif (!empty($b['q']))<blockquote><p>« {{ $b['q'] }} »</p>@if (!empty($b['who']))<cite>{{ $b['who'] }}</cite>@endif</blockquote>
           @elseif (!empty($b['qa']))<div class="qa"><p class="q">{{ $b['qa'][0] }}</p><p class="a">{{ $b['qa'][1] }}</p></div>
@@ -58,7 +60,7 @@
           @if ($i === 1 && count($blocks) > 3)@include('partials.ad', ['pos' => 'inarticle'])@endif
         @endforeach
       </div>
-      @if ($article->sources)<section class="sources"><h2>Sources</h2><ul>@foreach ($article->sources as $s)<li>{{ $s }}</li>@endforeach</ul></section>@endif
+      @if ($article->sources)<section class="sources"><h2>Sources</h2><ul>@foreach ($article->sources as $s)<li>@if (preg_match('~^(.*?)\s*[—–]\s*(https://[^\s]+)$~u', $s, $source))<a href="{{ $source[2] }}" target="_blank" rel="noopener noreferrer">{{ $source[1] }}</a>@else{{ $s }}@endif</li>@endforeach</ul></section>@endif
       @if ($article->tags)<div class="tags-row">@foreach ($article->tags as $t)<a href="{{ route('recherche', ['q' => $t]) }}" class="tag-pill" rel="tag">#{{ $t }}</a>@endforeach</div>@endif
       <p class="report">Vous avez repéré une erreur ? <a href="{{ route('contact', ['objet' => 'Correction : '.$article->title]) }}">Signalez-la à la rédaction</a>. Les erreurs significatives sont corrigées de manière transparente.</p>
       @if ($article->author)

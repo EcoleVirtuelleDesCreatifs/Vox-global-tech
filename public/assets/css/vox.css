@@ -106,3 +106,14 @@ a.chip { text-decoration: none; }
 .tabs a { padding: .8rem 1rem; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
 .tabs a[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--red); }
 .adm-nav-foot form { display: contents; }
+.writing-editor { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.writing-tools { display: flex; flex-wrap: wrap; gap: .3rem; padding: .7rem; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.writing-columns { display: grid; grid-template-columns: minmax(0, 1fr); }
+.writing-columns textarea { border: 0; border-radius: 0; min-height: 480px; resize: vertical; line-height: 1.7; }
+.writing-preview { padding: 1.25rem; min-width: 0; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
+.writing-preview img, .prose img { max-width: 100%; height: auto; }
+.writing-preview table, .prose table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.writing-preview th, .writing-preview td, .prose th, .prose td { border: 1px solid var(--line); padding: .5rem .8rem; }
+.writing-editor:fullscreen { overflow-y: auto; border-radius: 0; padding: 1rem; }
+.writing-editor:fullscreen textarea { min-height: 75vh; }
+@media (min-width: 1100px) { .writing-editor.with-preview .writing-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } .writing-editor.with-preview .writing-preview { border-top: 0; border-left: 1px solid var(--line); } }

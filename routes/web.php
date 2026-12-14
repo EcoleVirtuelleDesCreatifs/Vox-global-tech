@@ -34,6 +34,7 @@ Route::controller(Site\TrackingController::class)->group(function () {
     Route::get('/nl/o/{token}.gif', 'open')->name('nl.open');
     Route::get('/nl/c/{token}', 'click')->name('nl.click');
     Route::get('/pub/{campaign}/clic', 'campaign')->name('campaign.click');
+    Route::post('/pub/vue', 'impression')->middleware('throttle:60,1')->name('campaign.view');
 });
 
 /*
@@ -113,6 +114,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/articles', [Admin\ArticleController::class, 'index'])->name('articles');
         Route::get('/articles/nouveau', [Admin\ArticleController::class, 'create'])->middleware('can:draft')->name('articles.create');
         Route::post('/articles', [Admin\ArticleController::class, 'store'])->middleware('can:draft')->name('articles.store');
+        Route::post('/articles/apercu', [Admin\ArticleController::class, 'preview'])->middleware(['can:draft', 'throttle:120,1'])->name('articles.preview');
         Route::get('/articles/{article:id}', [Admin\ArticleController::class, 'edit'])->name('articles.edit');
         Route::put('/articles/{article:id}', [Admin\ArticleController::class, 'update'])->name('articles.update');
         Route::delete('/articles/{article:id}', [Admin\ArticleController::class, 'destroy'])->name('articles.destroy');
@@ -164,7 +166,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::middleware('can:ads')->controller(Admin\AdController::class)->group(function () {
             Route::get('/publicites', 'index')->name('ads');
+            Route::get('/publicites/nouvelle', 'create')->name('ads.create');
             Route::post('/publicites', 'store')->name('ads.store');
+            Route::get('/publicites/{campaign}/modifier', 'edit')->name('ads.edit');
+            Route::put('/publicites/diffusion', 'broadcast')->name('ads.broadcast');
+            Route::put('/publicites/{campaign}', 'update')->name('ads.update');
+            Route::put('/publicites/emplacements/{slot}', 'slot')->name('ads.slot');
             Route::post('/publicites/{campaign}/etat', 'toggle')->name('ads.toggle');
             Route::delete('/publicites/{campaign}', 'destroy')->name('ads.destroy');
         });

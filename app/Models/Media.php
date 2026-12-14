@@ -8,7 +8,17 @@ use Illuminate\Support\Facades\Storage;
 class Media extends Model
 {
     protected $table = 'media';
-    protected $fillable = ['name', 'path', 'type', 'mime', 'size', 'width', 'height', 'alt', 'tone', 'user_id'];
+    protected $fillable = ['name', 'path', 'type', 'mime', 'size', 'width', 'height', 'alt', 'tone', 'user_id', 'credit', 'source_url', 'license', 'caption', 'variants'];
+    protected $casts = ['variants' => 'array'];
+
+    public function srcset(): string
+    {
+        $variants = $this->variants ?? [];
+        if ($this->path && $this->width) $variants[$this->width] = $this->path;
+        ksort($variants);
+
+        return collect($variants)->map(fn ($path, $width) => Storage::disk('public')->url($path).' '.$width.'w')->implode(', ');
+    }
 
     public function url(): ?string
     {

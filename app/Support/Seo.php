@@ -18,6 +18,9 @@ class Seo
     public ?string $canonical = null;
     public string $type = 'website';
     public ?string $image = null;
+    public int $imageWidth = 1200;
+    public int $imageHeight = 630;
+    public ?string $imageAlt = null;
     public string $robots = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
     public array $breadcrumbs = [];
     public array $graph = [];
@@ -27,7 +30,8 @@ class Seo
 
     public function title(string $title, bool $suffix = true): static
     {
-        $this->title = $suffix ? Str::limit($title, 62, '…').' | '.setting('name') : $title;
+        $brand = ' | '.setting('name');
+        $this->title = $suffix ? Str::limit($title, max(1, 64 - mb_strlen($brand)), '…').$brand : $title;
 
         return $this;
     }
@@ -114,8 +118,8 @@ class Seo
 
     public function person(?Author $a): array
     {
-        if (! $a) {
-            return ['@type' => 'Organization', 'name' => setting('name')];
+        if (! $a || $a->slug === 'redaction-vox-tech-global') {
+            return ['@type' => 'Organization', '@id' => $this->siteUrl().'/#organization', 'name' => setting('name')];
         }
 
         return array_filter([
@@ -133,7 +137,10 @@ class Seo
         $this->title($a->seoTitle());
         $this->description($a->seoDescription());
         $this->canonical = $a->url();
-        $this->image = route('og.article', $a);
+        $this->image = $a->cover?->url() ?: route('og.article', $a);
+        $this->imageWidth = $a->cover?->width ?: 1200;
+        $this->imageHeight = $a->cover?->height ?: 630;
+        $this->imageAlt = $a->cover?->alt;
         $this->markdown = route('article.md', $a);
         $schemaType = match ($a->nature ?: $a->type) {
             'Opinion' => 'OpinionNewsArticle',
@@ -144,12 +151,16 @@ class Seo
         $node = array_filter([
             '@type' => $schemaType,
             '@id' => $a->url().'#article',
-            'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $a->url()],
+            'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $a->url().'#webpage'],
             'headline' => Str::limit($a->title, 110, '…'),
             'alternativeHeadline' => $a->seo_title,
             'description' => $a->chapo,
             'abstract' => $a->chapo,
-            'image' => [['@type' => 'ImageObject', 'url' => route('og.article', $a), 'width' => 1200, 'height' => 630]],
+            'image' => [array_filter(['@type' => 'ImageObject', 'url' => $this->image,
+                'width' => $a->cover?->width ?: 1200, 'height' => $a->cover?->height ?: 630,
+                'caption' => $a->cover?->caption, 'creditText' => $a->cover?->credit,
+                'license' => $a->cover?->license === 'Unsplash License' ? 'https://unsplash.com/license' : null,
+                'acquireLicensePage' => $a->cover?->source_url])],
             'datePublished' => optional($a->published_at)->toAtomString(),
             'dateModified' => optional($a->updated_at ?? $a->published_at)->toAtomString(),
             'author' => [$this->person($a->author)],
@@ -189,7 +200,7 @@ class Seo
         $this->meta['article:published_time'] = optional($a->published_at)->toAtomString();
         $this->meta['article:modified_time'] = optional($a->updated_at)->toAtomString();
         $this->meta['article:section'] = $a->rubrique?->name;
-        $this->meta['article:author'] = $a->author?->name;
+        $this->meta['article:author'] = $a->author?->url();
 
         return $this;
     }

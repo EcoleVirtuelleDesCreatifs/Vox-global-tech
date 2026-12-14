@@ -9,7 +9,7 @@
     @foreach ($hero as $i => $a)
     <article class="hs-slide {{ $i === 0 ? 'on' : '' }}" role="group" aria-roledescription="diapositive" aria-label="{{ $i + 1 }} sur {{ $hero->count() }}" aria-hidden="{{ $i === 0 ? 'false' : 'true' }}" data-slide>
       <a class="hs-link" href="{{ $a->url() }}" tabindex="-1" aria-hidden="true"></a>
-      <div class="hs-bg v{{ $a->hue() }}" aria-hidden="true"><span class="hs-ring"></span><span class="hs-ring sm"></span><span class="hs-grain"></span></div>
+      <div class="hs-bg v{{ $a->hue() }} {{ $a->cover ? 'has-photo' : '' }}" aria-hidden="true">@if ($a->cover && $a->cover->url())<img class="hs-photo" src="{{ $a->cover->url() }}" srcset="{{ $a->cover->srcset() }}" sizes="100vw" alt="" width="{{ $a->cover->width }}" height="{{ $a->cover->height }}" loading="{{ $i === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $i === 0 ? 'high' : 'auto' }}" decoding="async">@else<span class="hs-ring"></span><span class="hs-ring sm"></span><span class="hs-grain"></span>@endif</div>
       <div class="wrap hs-in">
         <div class="hs-txt">
           <p class="hs-kicker"><span class="dot"></span>À la une <span class="sep">/</span> {{ $a->rubrique?->name }} <span class="sep">/</span> {{ $a->label() }}</p>
@@ -53,7 +53,7 @@
   </div>
 </section>
 
-<div class="wrap ad-band">@include('partials.ad', ['pos' => 'leaderboard'])</div>
+<div class="wrap ad-band ad-band-home">@include('partials.ad', ['pos' => 'leaderboard'])</div>
 
 {{-- DERNIÈRES ACTUALITÉS --}}
 <section class="block pt-4">
@@ -89,7 +89,7 @@
   <span class="spot-ring" data-parallax=".8" aria-hidden="true"></span>
   <div class="wrap spot-in rv">
     <span class="eyebrow light">Parcours inspirant</span>
-    <blockquote class="spot-q">« {{ $q['q'] ?? $spotlight->chapo }} »</blockquote>
+    @if ($q)<blockquote class="spot-q">« {{ $q['q'] }} »</blockquote>@else<p class="spot-q">{{ $spotlight->chapo }}</p>@endif
     <div class="spot-who"><span class="spot-name">{{ $q['who'] ?? $spotlight->title }}</span><span class="spot-where">{{ $spotlight->country }} · {{ $spotlight->sub }}</span></div>
     <a class="btn btn-light-c" href="{{ $spotlight->url() }}">Lire le portrait {!! svg_icon('arrow') !!}</a>
   </div>
@@ -118,10 +118,10 @@
 
 {{-- STARTUPS À SUIVRE --}}
 @if ($rubs->has('startups'))
-@php($sponsor = ($runningAds ?? collect())->get('sponsor'))
+@php($sponsor = ($runningAds ?? collect())->get('sponsor')?->sortByDesc('weight')->first())
 <section class="block">
   <div class="wrap"><header class="bh rv"><div><span class="pillar-tag">Startups & Business</span><h2>Startups à suivre</h2><p class="bh-p">{{ $rubs['startups']->promise }}</p></div>
-    <div class="bh-right">@if ($sponsor)<span class="sponsor-mini">Rubrique présentée par <b>{{ $sponsor->advertiser }}</b></span>@endif<a href="{{ route('rubrique', $rubs['startups']) }}" class="arrow-link">{{ $rubs['startups']->name }} {!! svg_icon('arrow') !!}</a></div></header></div>
+    <div class="bh-right">@if ($sponsor)<span class="sponsor-mini">Rubrique présentée par @if ($sponsor->hasVisual())<img class="sp-logo" src="{{ $sponsor->imageUrl() }}" alt="{{ $sponsor->alt }}" height="28" loading="lazy">@endif<b>{{ $sponsor->advertiser }}</b></span>@endif<a href="{{ route('rubrique', $rubs['startups']) }}" class="arrow-link">{{ $rubs['startups']->name }} {!! svg_icon('arrow') !!}</a></div></header></div>
   <div class="wrap startups">
     @foreach ($by->get('startups', collect())->take(4) as $a)
       <a href="{{ $a->url() }}" class="su-card rv">

@@ -4,9 +4,9 @@
   $baseRoute = $mode === 'rubrique' ? route('rubrique', $rub) : route('theme', $theme);
   $qs = fn (array $over) => $baseRoute.'?'.http_build_query(array_filter(array_merge(['sous' => $sub, $mode === 'rubrique' ? 'theme' : 'rubrique' => $filter, 'tri' => $sort === 'populaires' ? 'populaires' : null], $over)));
   $items = $articles->getCollection();
-  $sponsor = ($runningAds ?? collect())->get('sponsor');
+  $sponsor = ($runningAds ?? collect())->get('sponsor')?->sortByDesc('weight')->first();
 @endphp
-<div class="wrap ad-band pt-4">@include('partials.ad', ['pos' => 'leaderboard'])</div>
+<div class="wrap ad-band ad-band-wide pt-4">@include('partials.ad', ['pos' => 'leaderboard'])</div>
 <header class="rh mt-4">
   <span class="rh-ring" data-parallax="-.6" aria-hidden="true"></span>
   <div class="wrap rh-in">
@@ -16,15 +16,15 @@
     <p class="rh-promise">{{ $mode === 'rubrique' ? $rub->promise : 'Tous nos contenus sur cette thématique, toutes rubriques confondues.' }}</p>
     @if ($mode === 'rubrique')<p class="rh-obj"><b>Objectif.</b> {{ $rub->description }}</p>@endif
     <p class="rh-count">{{ $articles->total() }} contenu{{ $articles->total() > 1 ? 's' : '' }}</p>
-    @if ($mode === 'rubrique' && $sponsor && $rub->slug === 'startups')<span class="rh-sponsor">Rubrique présentée par <b>{{ $sponsor->advertiser }}</b> · Partenariat</span>@endif
+    @if ($mode === 'rubrique' && $sponsor && $rub->slug === 'startups')<span class="rh-sponsor">Rubrique présentée par @if ($sponsor->hasVisual())<img class="sp-logo" src="{{ $sponsor->imageUrl() }}" alt="{{ $sponsor->alt }}" height="28" loading="lazy">@endif<b>{{ $sponsor->advertiser }}</b> · Partenariat</span>@endif
   </div>
 </header>
 <div class="filters-bar"><div class="wrap fb-in">
   @if ($mode === 'rubrique' && $rub->subs)
   <div class="chips" role="group" aria-label="Sous-rubriques">
-    <a class="chip" href="{{ $qs(['sous' => null]) }}" aria-pressed="{{ $sub ? 'false' : 'true' }}">Tout</a>
+    <a class="chip" href="{{ $qs(['sous' => null]) }}" aria-current="{{ $sub ? 'false' : 'true' }}">Tout</a>
     @foreach ($rub->subs as $s)
-      <a class="chip" href="{{ $qs(['sous' => $s]) }}" aria-pressed="{{ $sub === $s ? 'true' : 'false' }}">{{ $s }} <span class="c">{{ $subCounts[$s] ?? 0 }}</span></a>
+      <a class="chip" href="{{ $qs(['sous' => $s]) }}" aria-current="{{ $sub === $s ? 'true' : 'false' }}">{{ $s }} <span class="c">{{ $subCounts[$s] ?? 0 }}</span></a>
     @endforeach
   </div>
   @endif
@@ -61,8 +61,8 @@
     <section class="opps-page" id="opportunites">
       <header class="bh small mt-5"><div><h2>Emploi & opportunités</h2></div></header>
       <div class="chips mb-3" role="group" aria-label="Type d’opportunité">
-        <a class="chip" href="{{ route('rubrique', $rub) }}#opportunites" aria-pressed="{{ $oppType ? 'false' : 'true' }}">Toutes</a>
-        @foreach (\App\Models\Opportunity::TYPES as $t)<a class="chip" href="{{ route('rubrique', [$rub, 'opportunite' => $t]) }}#opportunites" aria-pressed="{{ $oppType === $t ? 'true' : 'false' }}">{{ $t }}</a>@endforeach
+        <a class="chip" href="{{ route('rubrique', $rub) }}#opportunites" aria-current="{{ $oppType ? 'false' : 'true' }}">Toutes</a>
+        @foreach (\App\Models\Opportunity::TYPES as $t)<a class="chip" href="{{ route('rubrique', [$rub, 'opportunite' => $t]) }}#opportunites" aria-current="{{ $oppType === $t ? 'true' : 'false' }}">{{ $t }}</a>@endforeach
       </div>
       <ul class="opp-list">
         @forelse ($opps as $o)

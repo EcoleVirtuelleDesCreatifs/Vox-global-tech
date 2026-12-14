@@ -73,6 +73,13 @@ class ArticleController extends Controller
         ]);
     }
 
+    public function preview(Request $r)
+    {
+        $data = $r->validate(['text' => 'nullable|string|max:100000']);
+
+        return response()->json(['html' => Article::renderText($data['text'] ?? '')]);
+    }
+
     public function store(Request $r)
     {
         $a = new Article(['created_by' => $r->user()->id, 'views' => 0]);
@@ -92,7 +99,7 @@ class ArticleController extends Controller
         $data = $r->validate([
             'title' => 'required|string|max:200',
             'chapo' => 'required|string|max:600',
-            'text' => 'required|string|min:20',
+            'text' => 'required|string|min:20|max:100000',
             'slug' => ['nullable', 'string', 'max:90', 'regex:/^[a-z0-9-]*$/'],
             'seo_title' => 'nullable|string|max:70',
             'seo_description' => 'nullable|string|max:180',

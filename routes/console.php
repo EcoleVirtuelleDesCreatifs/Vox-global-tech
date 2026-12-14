@@ -26,6 +26,36 @@ use Illuminate\Support\Facades\Schedule;
 |   * * * * * cd /chemin/du/site && php artisan schedule:run >> /dev/null 2>&1
 */
 
+Artisan::command('vox:admin', function () {
+    $email = trim((string) $this->ask('Adresse e-mail du nouvel administrateur'));
+    if (! filter_var($email, FILTER_VALIDATE_EMAIL) || \App\Models\User::where('email', $email)->exists()) {
+        $this->error('Adresse invalide ou compte déjà existant. Aucun compte modifié.');
+
+        return 1;
+    }
+    $name = trim((string) $this->ask('Nom affiché', 'Administration VOX TECH GLOBAL'));
+    $password = $this->secret('Mot de passe (12 caractères minimum, majuscule, minuscule, chiffre et symbole)');
+    $validator = validator(['name' => $name, 'password' => $password], [
+        'name' => ['required', 'string', 'max:80'],
+        'password' => ['required', \Illuminate\Validation\Rules\Password::min(12)->mixedCase()->numbers()->symbols()],
+    ]);
+    if ($validator->fails()) {
+        $this->error('Nom invalide ou mot de passe insuffisamment robuste. Aucun compte créé.');
+
+        return 1;
+    }
+    if ($password !== $this->secret('Confirmez le mot de passe')) {
+        $this->error('Les mots de passe ne correspondent pas. Aucun compte créé.');
+
+        return 1;
+    }
+    \App\Models\User::create(['name' => $name, 'email' => $email, 'password' => $password,
+        'role' => 'Administrateur', 'active' => true, 'email_verified_at' => now()]);
+    $this->info('Compte administrateur créé. Connectez-vous sur /admin.');
+
+    return 0;
+})->purpose('Crée un administrateur avec saisie masquée du mot de passe, sans modifier les comptes existants');
+
 Artisan::command('vox:publish-scheduled', function () {
     $due = Article::where('status', 'programmé')->where('published_at', '<=', now())->get();
     foreach ($due as $a) {
@@ -45,13 +75,22 @@ Artisan::command('vox:campaigns', function () {
     $ending = Campaign::with('adSlot')->where('active', true)->whereNull('expiry_notified_at')
         ->whereDate('ends_on', '>=', $today)->whereDate('ends_on', '<=', $today->copy()->addDays(3))->get();
     foreach ($ending as $c) {
+        $stats = [['Emplacement', $c->adSlot?->name ?? $c->slot], ['Impressions', nf($c->impressions)], ['Clics', nf($c->clicks)], ['CTR', str_replace('.', ',', (string) $c->ctr()).' %'], ['Budget', fcfa($c->budget)]];
         Notifier::send(Notifier::staff('email_partners', ['Administrateur', 'Commercial']), new VoxMail(
             'Fin de campagne le '.$c->ends_on->format('d/m') .' · '.$c->advertiser,
             'Une campagne publicitaire se termine bientôt',
             ['La campagne de **'.e($c->advertiser).'** sur l’emplacement « '.e($c->adSlot?->name ?? $c->slot).' » se termine le **'.$c->ends_on->format('d/m/Y').'**.', 'C’est le bon moment pour proposer un renouvellement à l’annonceur.'],
-            ['label' => 'Gérer les publicités', 'url' => route('admin.ads')], [],
-            [['Impressions', nf($c->impressions)], ['Clics', nf($c->clicks)], ['CTR', str_replace('.', ',', (string) $c->ctr()).' %'], ['Budget', fcfa($c->budget)]],
+            ['label' => 'Gérer les publicités', 'url' => route('admin.ads')], [], $stats,
         ));
+        if ($c->advertiser_email) {
+            Notifier::send($c->advertiser_email, new VoxMail(
+                'Votre campagne se termine le '.$c->ends_on->format('d/m/Y'),
+                'Votre campagne arrive à son terme',
+                ['Bonjour,', 'Votre campagne **'.e($c->title).'** sur '.e(setting('name')).' se termine le **'.$c->ends_on->format('d/m/Y').'**. Voici son bilan provisoire.'],
+                null, ['Pour prolonger la diffusion ou préparer une nouvelle campagne, répondez simplement à cet e-mail.'], $stats,
+                setting('email_partners') ?: null, setting('name'),
+            ));
+        }
         $c->forceFill(['expiry_notified_at' => now()])->save();
     }
     // Désactivation des campagnes échues

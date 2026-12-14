@@ -35,14 +35,18 @@ class MediaController extends Controller
 
     public function update(Request $r, Media $media)
     {
-        $media->update($r->validate(['alt' => 'nullable|string|max:250']));
+        $media->update($r->validate(['alt' => 'nullable|string|max:250', 'credit' => 'nullable|string|max:250',
+            'source_url' => ['nullable', 'url:http,https', 'max:500'], 'license' => 'nullable|string|max:250', 'caption' => 'nullable|string|max:500']));
+        \App\Support\SiteCache::flush();
 
-        return back()->with('ok', 'Texte alternatif enregistré.');
+        return back()->with('ok', 'Informations de l’image enregistrées.');
     }
 
     public function destroy(Media $media)
     {
         if ($media->path) Storage::disk('public')->delete($media->path);
+        foreach ($media->variants ?? [] as $path) Storage::disk('public')->delete($path);
+        \App\Support\SiteCache::flush();
         Article::where('cover_id', $media->id)->update(['cover_id' => null]);
         $media->delete();
         ActivityLog::record('a supprimé le fichier '.$media->name);

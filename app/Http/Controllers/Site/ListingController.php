@@ -23,7 +23,7 @@ class ListingController extends Controller
         $themeSlug = (string) $r->query('theme', '');
         $sort = $r->query('tri') === 'populaires' ? 'populaires' : 'recents';
 
-        $q = Article::published()->with(['rubrique', 'author', 'theme'])->where('rubrique_id', $rubrique->id)
+        $q = Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('rubrique_id', $rubrique->id)
             ->when($sub, fn ($q) => $q->where('sub', $sub))
             ->when($themeSlug, fn ($q) => $q->whereHas('theme', fn ($t) => $t->where('slug', $themeSlug)));
         $q = $sort === 'populaires' ? $q->orderByDesc('views') : $q->latestFirst();
@@ -36,7 +36,7 @@ class ListingController extends Controller
 
         $title = $rubrique->name.($sub ? ' · '.$sub : '');
         $seo->title($title.($articles->currentPage() > 1 ? ' — page '.$articles->currentPage() : ''))->description($rubrique->description ?: $rubrique->promise);
-        $seo->canonical = $articles->currentPage() > 1 ? $articles->url($articles->currentPage()) : route('rubrique', $rubrique).($sub ? '?sous='.urlencode($sub) : '');
+        $seo->canonical = route('rubrique', [$rubrique, 'sous' => $sub ?: null, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
         if ($themeSlug || $sort !== 'recents') {
             $seo->robots = 'noindex, follow';
         }
@@ -55,13 +55,13 @@ class ListingController extends Controller
     {
         $rubSlug = (string) $r->query('rubrique', '');
         $sort = $r->query('tri') === 'populaires' ? 'populaires' : 'recents';
-        $q = Article::published()->with(['rubrique', 'author', 'theme'])->where('theme_id', $theme->id)
+        $q = Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('theme_id', $theme->id)
             ->when($rubSlug, fn ($q) => $q->whereHas('rubrique', fn ($t) => $t->where('slug', $rubSlug)));
         $q = $sort === 'populaires' ? $q->orderByDesc('views') : $q->latestFirst();
         $articles = $q->paginate((int) setting('per_page', 6) + 1)->withQueryString();
 
         $seo->title($theme->name.' : talents, innovations et actualités')->description('Tous les contenus de '.setting('name').' sur la thématique '.$theme->name.' : portraits, innovations documentées, startups et décryptages.');
-        $seo->canonical = route('theme', $theme);
+        $seo->canonical = route('theme', [$theme, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
         if ($rubSlug || $sort !== 'recents') {
             $seo->robots = 'noindex, follow';
         }
@@ -76,9 +76,9 @@ class ListingController extends Controller
 
     public function author(Author $author, Seo $seo)
     {
-        $articles = $author->articles()->published()->with(['rubrique', 'author', 'theme'])->latestFirst()->paginate(12);
+        $articles = $author->articles()->published()->with(['rubrique', 'author', 'theme', 'cover'])->latestFirst()->paginate(12);
         $seo->title($author->name.', '.mb_strtolower((string) $author->role))->description($author->bio);
-        $seo->canonical = route('auteur', $author);
+        $seo->canonical = route('auteur', [$author, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
         $seo->crumbs([['Accueil', route('home')], ['La rédaction', route('apropos').'#ab-equipe'], [$author->name, route('auteur', $author)]]);
         $seo->add(['@type' => 'ProfilePage', '@id' => route('auteur', $author).'#profile', 'url' => route('auteur', $author), 'mainEntity' => $seo->person($author)]);
 
@@ -97,7 +97,7 @@ class ListingController extends Controller
 
     public function dossier(Dossier $dossier, Seo $seo)
     {
-        $articles = $dossier->articles()->published()->with(['rubrique', 'author', 'theme'])->get();
+        $articles = $dossier->articles()->published()->with(['rubrique', 'author', 'theme', 'cover'])->get();
         $seo->title('Dossier : '.$dossier->title)->description($dossier->chapo);
         $seo->canonical = route('dossier', $dossier);
         $seo->crumbs([['Accueil', route('home')], ['Dossiers spéciaux', route('dossiers')], [$dossier->title, route('dossier', $dossier)]]);
@@ -145,7 +145,7 @@ class ListingController extends Controller
     {
         $terms = array_filter(preg_split('/\s+/u', Str::lower($q)), fn ($t) => mb_strlen($t) >= 2);
 
-        return Article::published()->with(['rubrique', 'author', 'theme'])
+        return Article::published()->with(['rubrique', 'author', 'theme', 'cover'])
             ->where(function ($w) use ($terms) {
                 foreach ($terms as $t) {
                     $like = '%'.$t.'%';

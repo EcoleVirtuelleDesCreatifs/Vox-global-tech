@@ -4,8 +4,8 @@
   <header class="page-head"><nav class="crumbs" aria-label="Fil d’Ariane"><a href="{{ route('home') }}">Accueil</a><span>›</span><span>Bibliothèque</span></nav>
     <h1>Bibliothèque</h1><p class="lead-muted">Magazines, livres, e-books, rapports et documentations techniques des inventions que nous suivons.</p></header>
   <div class="chips mb-4" role="group" aria-label="Type de publication">
-    <a class="chip" href="{{ route('bibliotheque') }}" aria-pressed="{{ $type ? 'false' : 'true' }}">Tout</a>
-    @foreach ($types as $t)<a class="chip" href="{{ route('bibliotheque', ['type' => $t]) }}" aria-pressed="{{ $type === $t ? 'true' : 'false' }}">{{ $t }}</a>@endforeach
+    <a class="chip" href="{{ route('bibliotheque') }}" aria-current="{{ $type ? 'false' : 'true' }}">Tout</a>
+    @foreach ($types as $t)<a class="chip" href="{{ route('bibliotheque', ['type' => $t]) }}" aria-current="{{ $type === $t ? 'true' : 'false' }}">{{ $t }}</a>@endforeach
   </div>
   <div class="shelf big">
     @forelse ($pubs as $p)

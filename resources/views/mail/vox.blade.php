@@ -1,4 +1,4 @@
-<x-mail::message>
+<x-mail::message :preheader="html_entity_decode(strip_tags(\Illuminate\Support\Str::markdown($lines[0] ?? $heading)), ENT_QUOTES)">
 # {{ $heading }}
 
 @foreach ($lines as $line)
@@ -10,9 +10,10 @@
 | | |
 |:--|:--|
 @foreach ($table as $row)
-| **{{ $row[0] }}** | {{ str_replace(['|', "\n"], ['/', ' '], (string) $row[1]) }} |
+| {{ str_replace(['|', "\n"], ['/', ' '], (string) $row[0]) }} | {{ str_replace(['|', "\n"], ['/', ' '], (string) $row[1]) }} |
 @endforeach
 </x-mail::table>
+
 @endif
 @if ($button)
 <x-mail::button :url="$button['url']" color="primary">
@@ -24,4 +25,9 @@
 
 @endforeach
 La rédaction de {{ setting('name') }}
+@if ($button)
+<x-slot:subcopy>
+Si le bouton « {{ $button['label'] }} » ne fonctionne pas, copiez ce lien dans votre navigateur : [{{ $button['url'] }}]({{ $button['url'] }})
+</x-slot:subcopy>
+@endif
 </x-mail::message>

@@ -117,7 +117,7 @@ return [
 
 
     'markdown' => [
-        'theme' => env('MAIL_MARKDOWN_THEME', 'vox'),
+        'theme' => env('MAIL_MARKDOWN_THEME', 'vox-theme'),
         'paths' => [
             resource_path('views/vendor/mail'),
         ],

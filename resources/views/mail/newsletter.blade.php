@@ -29,10 +29,15 @@
 @endforeach
 @if ($sponsor)
 <tr><td style="padding:16px 32px;">
+  @if ($sponsor->hasVisual())
+  <span style="display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#5B5B61;margin-bottom:6px;">Partenaire · {{ $sponsor->advertiser }}</span>
+  <a href="{{ $track(route('campaign.click', $sponsor)) }}" style="display:block;text-decoration:none;"><img src="{{ $sponsor->imageUrl() }}" alt="{{ $sponsor->alt }}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:12px;"></a>
+  @else
   <a href="{{ $track(route('campaign.click', $sponsor)) }}" style="display:block;text-decoration:none;background:#EDECE8;border-radius:12px;padding:16px 18px;color:#111214;">
     <span style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#5B5B61;">Partenaire · {{ $sponsor->advertiser }}</span><br>
     <strong style="font-size:16px;">{{ $sponsor->title }}</strong> <span style="color:#B5121B;">{{ $sponsor->cta }} →</span>
   </a>
+  @endif
 </td></tr>
 @endif
 <tr><td style="padding:24px 32px 28px;border-top:1px solid #EDECE8;">

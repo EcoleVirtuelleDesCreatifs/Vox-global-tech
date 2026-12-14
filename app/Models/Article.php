@@ -198,6 +198,11 @@ class Article extends Model
         return implode("\n\n", $out);
     }
 
+    public static function renderText(string $text): string
+    {
+        return Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'max_nesting_level' => 20]);
+    }
+
     public static function textToBody(string $text): array
     {
         $chunks = preg_split("/\R\s*\R/u", trim(str_replace("\r", '', $text))) ?: [];
@@ -217,7 +222,7 @@ class Article extends Model
             } elseif (preg_match('/^Q\s*:\s*(.+?)\nR\s*:\s*(.+)$/su', $c, $m)) {
                 $blocks[] = ['qa' => [trim($m[1]), trim($m[2])]];
             } else {
-                $blocks[] = ['p' => preg_replace('/\s*\n\s*/', ' ', $c)];
+                $blocks[] = ['p' => $c];
             }
         }
 
