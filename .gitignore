@@ -27,3 +27,4 @@ Homestead.yaml
 Thumbs.db
 composer.local.json
 composer.local.lock
+deploy/exports/
