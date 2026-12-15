@@ -10,7 +10,7 @@ use App\Models\NewsItem;
 use App\Models\NewsSource;
 use App\Models\NewsTopic;
 use App\Models\Rubrique;
-use App\Services\Desk\Claude;
+use App\Services\Desk\Ai;
 use App\Services\Desk\FeedReader;
 use App\Services\Desk\NewsDesk;
 use App\Services\Desk\Writer;
@@ -27,18 +27,18 @@ class DeskController extends Controller
 {
     public const TABS = ['sujets' => 'Sujets du jour', 'retenus' => 'Brouillons', 'sources' => 'Sources', 'reglages' => 'Réglages'];
 
-    public function index(Request $r, NewsDesk $desk, Claude $claude)
+    public function index(Request $r, NewsDesk $desk, Ai $ai)
     {
         $tabs = $r->user()->canDo('settings') ? self::TABS : array_diff_key(self::TABS, ['reglages' => 1]);
         $tab = array_key_exists((string) $r->query('onglet'), $tabs) ? $r->query('onglet') : 'sujets';
 
         return view('admin.desk', [
-            'tab' => $tab, 'tabs' => $tabs, 'ready' => $claude->ready(), 'state' => Cache::get('vox.desk.state'), 'running' => Cache::has('vox.desk.run'), 'cron' => $this->cron(),
+            'tab' => $tab, 'tabs' => $tabs, 'ready' => $ai->ready(), 'state' => Cache::get('vox.desk.state'), 'running' => Cache::has('vox.desk.run'), 'cron' => $this->cron(),
             'topics' => $desk->today(), 'theme' => NewsDesk::theme(),
             'kept' => NewsTopic::with(['rubrique', 'article'])->where('status', 'retenu')->orderByRaw('reviewed_at is not null')->latest('updated_at')->limit(60)->get(),
             'sources' => NewsSource::withCount(['items' => fn ($q) => $q->where('published_at', '>=', now()->subDay())])->orderBy('zone')->orderBy('name')->get(),
             'read' => NewsItem::where('created_at', '>=', now()->subDay())->count(), 'cost' => AiUsage::monthCost(), 'rubriques' => Rubrique::orderBy('position')->get(['id', 'name']),
-            'authors' => $tab === 'reglages' ? Author::orderBy('name')->get() : collect(), 'keyHint' => $tab === 'reglages' && ($k = Claude::key()) ? '…'.substr($k, -4) : null,
+            'authors' => $tab === 'reglages' ? Author::orderBy('name')->get() : collect(), 'keyHint' => $tab === 'reglages' && ($k = Ai::key()) ? '…'.substr($k, -4) : null,
             'learnable' => NewsTopic::whereNotNull('final_text')->whereColumn('final_text', '!=', 'draft_text')->count(),
         ]);
     }
@@ -71,12 +71,12 @@ class DeskController extends Controller
     }
 
     /** « Rédiger et ouvrir l'article » : écrit l'article si besoin, puis l'ouvre dans l'éditeur. */
-    public function draft(NewsTopic $topic, Claude $claude)
+    public function draft(NewsTopic $topic, Ai $ai)
     {
         if ($topic->article_id && $topic->draft_state !== 'echec') {
             return redirect()->route($topic->inProgress() ? 'admin.desk.writing' : 'admin.articles.edit', $topic->inProgress() ? $topic : $topic->article_id);
         }
-        if ($claude->ready() && ! $topic->inProgress()) {
+        if ($ai->ready() && ! $topic->inProgress()) {
             Writer::queue($topic);
             $topic->update(['chosen_by' => auth()->id()]);
             ActivityLog::record('a demandé un brouillon sur « '.$topic->title.' »');
@@ -87,31 +87,31 @@ class DeskController extends Controller
     }
 
     /** Page d'attente : avancement, puis ouverture automatique de l'article complet. */
-    public function writing(NewsTopic $topic, Claude $claude)
+    public function writing(NewsTopic $topic, Ai $ai)
     {
         if ($topic->article_id && ! $topic->inProgress() && $topic->draft_state !== 'echec') {
             return redirect()->route('admin.articles.edit', $topic->article_id);
         }
 
-        return view('admin.desk-writing', ['t' => $topic, 'ready' => $claude->ready()]);
+        return view('admin.desk-writing', ['t' => $topic, 'ready' => $ai->ready()]);
     }
 
     /** Clé saisie depuis la page d'attente : elle est vérifiée, puis la rédaction démarre. */
-    public function connect(Request $r, NewsTopic $topic, Claude $claude, Settings $settings)
+    public function connect(Request $r, NewsTopic $topic, Ai $ai, Settings $settings)
     {
-        $d = $r->validate(['desk_key' => ['required', 'string', 'max:300', 'regex:/^[\x21-\x7E]+$/']], ['desk_key.required' => 'Collez votre clé API.', 'desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.']);
-        $old = setting('desk_key');
-        $settings->set(['desk_key' => Crypt::encryptString($d['desk_key'])]);
+        $d = $r->validate(['desk_provider' => ['required', Rule::in(['gemini', 'mistral', 'claude'])], 'desk_key' => ['required', 'string', 'max:300', 'regex:/^[\x21-\x7E]+$/']], ['desk_key.required' => 'Collez votre clé.', 'desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.']);
+        $old = ['desk_key' => setting('desk_key'), 'desk_provider' => Ai::provider()];
+        $settings->set(['desk_provider' => $d['desk_provider'], 'desk_key' => Crypt::encryptString($d['desk_key'])]);
         try {
-            $claude->test();
+            $ai->test();
         } catch (RuntimeException $e) {
-            $settings->set(['desk_key' => $old]);
+            $settings->set($old);
 
             return back()->with('err', $e->getMessage());
         }
-        ActivityLog::record('a enregistré une clé API pour le Desk VOX');
+        ActivityLog::record('a connecté le moteur de rédaction du Desk VOX ('.Ai::info()['name'].')');
 
-        return $this->draft($topic, $claude);
+        return $this->draft($topic, $ai);
     }
 
     public function status(Request $r, NewsTopic $topic)
@@ -133,7 +133,7 @@ class DeskController extends Controller
         // Les notes d'une première recherche ne servent plus si l'angle a changé
         $topic->update($d + ['edited' => true, 'notes' => null]);
         if ($r->input('then') === 'rediger') {
-            return $this->draft($topic, app(Claude::class));
+            return $this->draft($topic, app(Ai::class));
         }
 
         return back()->with('ok', 'Sujet modifié.');
@@ -171,11 +171,12 @@ class DeskController extends Controller
         return back()->with('ok', 'Source supprimée.');
     }
 
-    public function settings(Request $r, Settings $settings, Claude $claude)
+    public function settings(Request $r, Settings $settings, Ai $ai)
     {
         $d = $r->validate([
             'desk_key' => ['nullable', 'string', 'max:300', 'regex:/^[\x21-\x7E]+$/'],
-            'desk_model' => ['required', Rule::in(array_keys(Claude::MODELS))],
+            'desk_provider' => ['required', Rule::in(array_keys(Ai::PROVIDERS))], 'desk_url' => 'nullable|required_if:desk_provider,local|url:http,https|max:300', 'desk_local_model' => 'nullable|required_if:desk_provider,local|string|max:120',
+            'desk_model' => ['required', Rule::in(array_keys(Ai::MODELS))],
             'desk_budget' => 'required|integer|min:1|max:500', 'desk_count' => 'required|integer|min:3|max:15', 'desk_hours' => ['required', 'string', 'max:60', 'regex:/^\s*([01]?\d|2[0-3])(\s*[,;]\s*([01]?\d|2[0-3])){0,5}\s*$/'],
             'desk_words' => 'required|integer|in:400,600,900,1200', 'desk_searches' => 'required|integer|min:1|max:6',
             'desk_slots' => ['required', 'string', 'max:120', 'regex:/^\s*([01]?\d|2[0-3]):[0-5]\d(\s*[,;]\s*([01]?\d|2[0-3]):[0-5]\d)*\s*$/'],
@@ -184,6 +185,12 @@ class DeskController extends Controller
         ], ['desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.', 'desk_hours.regex' => 'Écrivez les heures ainsi : 7, 12, 17.', 'desk_slots.regex' => 'Écrivez les créneaux ainsi : 09:00, 13:00, 18:00.', 'desk_style.required' => 'La ligne éditoriale est obligatoire.']);
         $key = $d['desk_key'] ?? null;
         unset($d['desk_key']);
+        $d['desk_url'] = (string) ($d['desk_url'] ?? '');
+        $d['desk_local_model'] = (string) ($d['desk_local_model'] ?? '');
+        $changed = $d['desk_provider'] !== Ai::provider();
+        if ($changed && ! $key) {
+            $d['desk_key'] = ''; // une clé n'est valable que chez celui qui l'a donnée
+        }
         foreach (['desk_budget', 'desk_count', 'desk_words', 'desk_searches'] as $k) {
             $d[$k] = (int) $d[$k];
         }
@@ -193,30 +200,30 @@ class DeskController extends Controller
         $d['desk_learned'] = (string) ($d['desk_learned'] ?? '');
         $settings->set($d + ['desk_on' => $r->boolean('desk_on'), 'desk_mail' => $r->boolean('desk_mail')]);
         ActivityLog::record('a modifié les réglages du Desk VOX');
-        if ($key) {
-            $settings->set(['desk_key' => Crypt::encryptString($key)]);
-            ActivityLog::record('a enregistré une clé API pour le Desk VOX');
+        if ($key || ($changed && $d['desk_provider'] === 'local')) {
+            if ($key) $settings->set(['desk_key' => Crypt::encryptString($key)]);
+            ActivityLog::record('a connecté le moteur de rédaction du Desk VOX ('.Ai::info()['name'].')');
             try {
-                $claude->test();
+                $ai->test();
             } catch (RuntimeException $e) {
-                return back()->with('err', 'Réglages enregistrés, mais la clé ne fonctionne pas. '.$e->getMessage());
+                return back()->with('err', 'Réglages enregistrés, mais la connexion ne fonctionne pas. '.$e->getMessage());
             }
 
-            return back()->with('ok', 'Réglages enregistrés. La clé API est acceptée.');
+            return back()->with('ok', 'Réglages enregistrés. Le moteur de rédaction est connecté.');
         }
 
         return back()->with('ok', 'Réglages enregistrés.');
     }
 
-    public function testKey(Claude $claude)
+    public function testKey(Ai $ai)
     {
         try {
-            $claude->test();
+            $ai->test();
         } catch (RuntimeException $e) {
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', 'La clé API est acceptée.');
+        return back()->with('ok', 'Le moteur de rédaction répond bien.');
     }
 
     public function forgetKey(Settings $settings)
@@ -224,7 +231,7 @@ class DeskController extends Controller
         $settings->set(['desk_key' => '']);
         ActivityLog::record('a supprimé la clé API du Desk VOX');
 
-        return back()->with('ok', 'Clé supprimée du site. Pensez aussi à la désactiver sur platform.claude.com.');
+        return back()->with('ok', 'Clé supprimée du site. Pensez aussi à la désactiver sur le site qui l’a fournie.');
     }
 
     public function learn(Writer $writer)

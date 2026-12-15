@@ -72,6 +72,7 @@ class DeskTest extends TestCase
     public function test_ai_topics_use_collected_links_and_respect_the_budget(): void
     {
         config(['services.claude.key' => 'cle-de-test']);
+        $this->setSetting(['desk_provider' => 'claude']);
         Mail::fake();
         $rub = Rubrique::where('slug', 'startups')->sole();
         $answer = ['sujets' => [
@@ -128,7 +129,7 @@ class DeskTest extends TestCase
 
     private function form(array $x = []): array
     {
-        return $x + ['desk_model' => 'claude-sonnet-5-5', 'desk_budget' => 30, 'desk_count' => 8, 'desk_hours' => '17, 7,12', 'desk_words' => 600, 'desk_searches' => 3, 'desk_slots' => '9:00, 18:00',
+        return $x + ['desk_provider' => 'claude', 'desk_model' => 'claude-sonnet-5-5', 'desk_budget' => 30, 'desk_count' => 8, 'desk_hours' => '17, 7,12', 'desk_words' => 600, 'desk_searches' => 3, 'desk_slots' => '9:00, 18:00',
             'desk_style' => 'Sobre.', 'desk_learned' => '', 'desk_week' => array_fill(0, 7, 'Thème')];
     }
 
@@ -138,24 +139,25 @@ class DeskTest extends TestCase
         $key = 'cle-secrete-1234WXYZ';
         Http::fake(['api.anthropic.com/*' => Http::sequence()->push(['id' => 'x'])->push(['error' => ['message' => 'invalid']], 401)]);
         $this->actingAs($this->admin());
-        $this->put('/admin/desk/reglages', $this->form(['desk_key' => $key, 'desk_mail' => 1]))->assertSessionHas('ok', 'Réglages enregistrés. La clé API est acceptée.');
+        $this->put('/admin/desk/reglages', $this->form(['desk_key' => $key, 'desk_mail' => 1]))->assertSessionHas('ok', 'Réglages enregistrés. Le moteur de rédaction est connecté.');
         $this->assertStringNotContainsString('WXYZ', json_encode(\App\Models\Setting::pluck('value', 'key')));
-        $this->assertSame($key, \App\Services\Desk\Claude::key());
+        $this->assertSame($key, \App\Services\Desk\Ai::key());
         Http::assertSent(fn ($r) => $r->hasHeader('x-api-key', $key));
         $this->get('/admin/desk?onglet=reglages')->assertOk()->assertSee('…WXYZ')->assertDontSee($key);
         $this->put('/admin/desk/reglages', $this->form())->assertSessionHas('ok');
-        $this->assertSame($key, \App\Services\Desk\Claude::key());
-        $this->post('/admin/desk/cle')->assertSessionHas('err', 'La clé API Claude est refusée.');
+        $this->assertSame($key, \App\Services\Desk\Ai::key());
+        $this->post('/admin/desk/cle')->assertSessionHas('err', 'La clé est refusée par Claude.');
         $this->put('/admin/desk/reglages', $this->form(['desk_key' => 'autre-cle', 'desk_slots' => 'matin']))->assertSessionHasErrors('desk_slots');
         $this->assertNull(session()->getOldInput('desk_key'));
         $this->delete('/admin/desk/cle')->assertSessionHas('ok');
-        $this->assertNull(\App\Services\Desk\Claude::key());
+        $this->assertNull(\App\Services\Desk\Ai::key());
         $this->actingAs($this->userWithRole('Rédacteur en chef'))->delete('/admin/desk/cle')->assertForbidden();
     }
 
     public function test_ai_draft_is_researched_checked_and_must_be_reviewed(): void
     {
         config(['services.claude.key' => 'cle-de-test']);
+        $this->setSetting(['desk_provider' => 'claude']);
         Mail::fake();
         $this->setSetting(['desk_slots' => '09:00, 13:00']);
         $rub = Rubrique::where('slug', 'startups')->sole();
@@ -217,6 +219,7 @@ class DeskTest extends TestCase
     public function test_failed_draft_can_be_retried_and_style_is_learned(): void
     {
         config(['services.claude.key' => 'cle-de-test']);
+        $this->setSetting(['desk_provider' => 'claude']);
         $this->actingAs($this->admin());
         $t = NewsTopic::create(['day' => today(), 'title' => 'Sujet', 'sources' => [['name' => 'A', 'title' => 'T', 'url' => 'https://a.test/1']]]);
         Http::fake(['api.anthropic.com/*' => Http::sequence()->push(['error' => ['message' => 'Your credit balance is too low']], 400)
@@ -313,16 +316,60 @@ class DeskTest extends TestCase
         $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect($wait);
         $this->assertNull($t->fresh()->draft_state);
         $this->get($wait)->assertOk()->assertSee('Enregistrer et écrire l’article');
-        Http::fake(['api.anthropic.com/v1/models/*' => Http::sequence()->push([], 401)->push(['id' => 'x']), 'api.anthropic.com/*' => Http::response([], 529)]);
-        $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_key' => 'mauvaise'])->assertSessionHas('err');
-        $this->assertNull(\App\Services\Desk\Claude::key());
+        Http::fake(['generativelanguage.googleapis.com/v1beta/openai/models' => Http::sequence()->push([['error' => ['message' => 'API key not valid']]], 400)->push(['data' => []])]);
+        $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_provider' => 'gemini', 'desk_key' => 'mauvaise'])->assertSessionHas('err');
+        $this->assertNull(\App\Services\Desk\Ai::key());
         \Illuminate\Support\Facades\Cache::put('vox.scheduler.heartbeat', now()->toIso8601String());
-        $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_key' => 'bonne'])->assertRedirect($wait);
+        $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_provider' => 'gemini', 'desk_key' => 'bonne'])->assertRedirect($wait);
         $this->assertSame('recherche', $t->fresh()->draft_state);
         $this->get($wait)->assertOk()->assertSee('en cours d’écriture')->assertSee('data-reload', false);
         $a = Article::firstOrFail();
         $t->update(['draft_state' => 'pret', 'article_id' => $a->id]);
         $this->get($wait)->assertRedirect('/admin/articles/'.$a->id);
         $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect('/admin/articles/'.$a->id);
+    }
+
+    public function test_free_engine_with_home_made_research(): void
+    {
+        Mail::fake();
+        $this->setSetting(['desk_provider' => 'gemini', 'desk_key' => \Illuminate\Support\Facades\Crypt::encryptString('cle-gratuite')]);
+        $rub = Rubrique::where('slug', 'startups')->sole();
+        $page = fn ($x) => '<html><body><nav><p>'.str_repeat('Menu à ignorer absolument ici. ', 9).'</p></nav><article><p>'.$x.'</p><p>'.str_repeat('Une précision utile sur le contexte du marché local. ', 8).'</p><script>secret()</script></article></body></html>';
+        $src = NewsSource::create(['name' => 'C', 'url' => 'https://c.test/feed', 'zone' => 'Afrique']);
+        NewsItem::create(['news_source_id' => $src->id, 'title' => 'Paiement : Kuda ouvre une filiale bancaire', 'url' => 'https://c.test/kuda', 'url_hash' => sha1('c'), 'published_at' => now()->subDay()]);
+        $t = NewsTopic::create(['day' => today(), 'title' => 'Kuda ouvre une filiale bancaire au Ghana', 'rubrique_id' => $rub->id, 'sources' => [['name' => 'A', 'title' => 'Kuda opens banking subsidiary', 'url' => 'https://a.test/kuda']]]);
+        $json = fn ($d) => Http::response(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => "```json\n".json_encode($d)."\n```"]]], 'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5]]);
+        $article = ['titre' => 'Au Ghana, Kuda ouvre une filiale bancaire', 'chapeau' => 'La fintech s’étend.', 'texte' => str_repeat('La fintech nigériane avance dans le pays, selon [A](https://a.test/kuda). ', 10), 'titre_google' => 'Kuda au Ghana', 'description_google' => 'Desc', 'mots_cles' => ['Kuda'], 'rubrique' => 'startups', 'sous_rubrique' => '', 'thematique' => 'fintech', 'nature' => 'Fait', 'region' => 'Afrique', 'pays' => 'Ghana',
+            'sources' => [['nom' => 'A', 'url' => 'https://a.test/kuda', 'officielle' => false], ['nom' => 'D', 'url' => 'https://d.test/kuda', 'officielle' => false]]];
+        $calls = [];
+        Http::fake([
+            '*/robots.txt' => fn ($r) => str_contains($r->url(), 'c.test') ? Http::response("User-agent: *\nDisallow: /kuda") : Http::response('', 404),
+            'a.test/*' => Http::response($page('Kuda annonce 12 agences à Accra dès le mois prochain.')), 'c.test/*' => Http::response($page('Interdit')), 'd.test/*' => Http::response($page('Confirmation de la banque centrale.')),
+            'api.gdeltproject.org/*' => Http::response(['articles' => [['url' => 'https://d.test/kuda', 'title' => 'Kuda Ghana', 'domain' => 'd.test'], ['url' => 'http://127.0.0.1/x', 'title' => 'Piège', 'domain' => 'x']]]),
+            'generativelanguage.googleapis.com/*' => function ($r) use (&$calls, $json, $article) {
+                $calls[] = $r;
+                if ($r['model'] === 'gemini-3.8-flash') return Http::response(['error' => ['message' => 'quota']], 429);
+
+                return $json(count($calls) < 3 ? $article : ['charte' => [], 'verifications' => [['affirmation' => 'Filiale', 'statut' => 'Confirmé', 'url' => 'https://d.test/kuda', 'remarque' => '']]]);
+            },
+        ]);
+        $this->actingAs($this->admin())->post('/admin/desk/sujets/'.$t->id.'/rediger');
+        $t->refresh();
+        $this->assertSame(['pret', null], [$t->draft_state, $t->draft_error]);
+        $this->assertFalse($t->weakSources());
+        $this->assertSame(['https://a.test/kuda', 'https://d.test/kuda'], array_column($t->notes['pages'], 'url'));
+        $this->assertSame('', $t->notes['text'].$t->notes['pages'][0]['text']);
+        $sent = json_encode($calls[1]->data(), JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('12 agences', $sent);
+        $this->assertStringNotContainsString('Menu à ignorer', $sent);
+        $this->assertStringNotContainsString('secret()', $sent);
+        $this->assertSame('Bearer cle-gratuite', $calls[0]->header('Authorization')[0]);
+        $this->assertSame(0.0, AiUsage::monthCost());
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '127.0.0.1') || str_contains($r->url(), 'anthropic') || str_ends_with($r->url(), 'c.test/kuda'));
+        $this->get('/admin/desk?onglet=reglages')->assertOk()->assertSee('Gratuit')->assertSee('Google Gemini');
+        // Changer de moteur sans clé efface l'ancienne
+        $this->put('/admin/desk/reglages', $this->form(['desk_provider' => 'mistral']))->assertSessionHas('ok');
+        $this->assertNull(\App\Services\Desk\Ai::key());
+        $this->put('/admin/desk/reglages', $this->form(['desk_provider' => 'local']))->assertSessionHasErrors('desk_url');
     }
 }

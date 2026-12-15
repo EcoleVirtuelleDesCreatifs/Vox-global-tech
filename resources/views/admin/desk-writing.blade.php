@@ -11,13 +11,13 @@
     <p class="muted mb-0">Comptez quelques minutes. L’article complet s’ouvrira ici, prêt à modifier et à corriger. Vous pouvez aussi quitter cette page : il vous attendra dans « Brouillons ».</p></section>
 @elseif (! $ready)
   <section class="panel dk-w"><h2>Une seule étape avant de voir l’article</h2>
-    <p>Pour écrire l’article à votre place, le site a besoin de votre clé API Claude. Vous ne la donnez qu’une fois.</p>
+    <p>Le site cherche et lit les sources tout seul. Pour écrire en français, il lui faut un moteur de rédaction. Celui de Google est <b>gratuit et sans carte bancaire</b>.</p>
     @can('settings')
-    <ol class="dk-rules"><li>Ouvrez <a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">platform.claude.com</a> et ajoutez du crédit, 5 $ au minimum.</li><li>Dans « API keys », créez une clé et copiez-la.</li><li>Collez-la ci-dessous : l’article se lance aussitôt.</li></ol>
-    <form method="POST" action="{{ route('admin.desk.connect', $t) }}" autocomplete="off" class="mt-3">@csrf<label class="form-label" for="dw-k">Clé API Claude</label>
+    <ol class="dk-rules"><li>Ouvrez <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> et connectez-vous avec votre compte Google.</li><li>Cliquez sur « Create API key » (créer une clé), puis copiez-la.</li><li>Collez-la ci-dessous : l’article se lance aussitôt.</li></ol>
+    <form method="POST" action="{{ route('admin.desk.connect', $t) }}" autocomplete="off" class="mt-3">@csrf<input type="hidden" name="desk_provider" value="gemini"><label class="form-label" for="dw-k">Clé gratuite Google Gemini</label>
       <div class="d-flex gap-2 flex-wrap"><input id="dw-k" name="desk_key" type="password" class="form-control dk-key" required maxlength="300" autocomplete="new-password" spellcheck="false"><button class="btn btn-red" type="submit">Enregistrer et écrire l’article</button></div></form>
-    <p class="note mt-2 mb-0">La clé est vérifiée, puis chiffrée. Elle n’est plus jamais affichée.</p>
-    @else<p class="mb-0">Demandez à un administrateur de l’ajouter dans Desk VOX › Réglages.</p>@endcan</section>
+    <p class="note mt-2 mb-0">À faire une seule fois. La clé est vérifiée, puis chiffrée. N’activez pas la facturation chez Google pour rester en gratuit. Autres moteurs : <a href="{{ route('admin.desk', ['onglet' => 'reglages']) }}">Réglages</a>.</p>
+    @else<p class="mb-0">Demandez à un administrateur de le connecter dans Desk VOX › Réglages.</p>@endcan</section>
 @else
   <section class="panel dk-w"><h2>{{ $t->draft_state === 'echec' ? 'L’article n’a pas pu être écrit' : 'L’article n’est pas encore écrit' }}</h2>
     @if ($t->draft_error)<p class="dk-err">{{ $t->draft_error }}</p>@endif

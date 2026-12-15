@@ -230,7 +230,7 @@ class FeedReader
     }
 
     /** Refuse les adresses internes au serveur ou au réseau privé. */
-    private function isPublic(string $url): bool
+    public function isPublic(string $url): bool
     {
         $p = parse_url($url);
         if (! $p || ! in_array(strtolower($p['scheme'] ?? ''), ['http', 'https'], true) || empty($p['host']) || isset($p['user']) || ! in_array($p['port'] ?? 443, [80, 443], true)) {
@@ -247,7 +247,7 @@ class FeedReader
         return strtolower($host) !== 'localhost';
     }
 
-    private function prepare($http)
+    public function prepare($http)
     {
         return $http->timeout(10)->connectTimeout(5)->withHeaders([
             'User-Agent' => 'VoxTechGlobal-Veille/1.0 (+'.rtrim((string) config('app.url'), '/').')',

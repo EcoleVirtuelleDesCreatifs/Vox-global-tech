@@ -43,7 +43,7 @@ class NewsDesk
         return $past ? max($past) : self::hours()[0];
     }
 
-    public function __construct(private Claude $claude) {}
+    public function __construct(private Ai $ai) {}
 
     /** Prépare l'édition en cours ; les éditions précédentes du jour restent en place. @return Collection<int, NewsTopic> */
     public function propose(): Collection
@@ -61,7 +61,7 @@ class NewsDesk
         $topics = [];
         $hidden = 0;
         if ($items->isNotEmpty()) {
-            if ($this->claude->ready()) {
+            if ($this->ai->ready()) {
                 try {
                     $topics = $this->withAi($items);
                 } catch (RuntimeException $e) {
@@ -121,7 +121,7 @@ class NewsDesk
             ."\n\nTitres repérés (JSON) :\n".json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             ."\n\nPropose au plus $max sujets, du plus fort au moins fort. Pour chacun : un titre de travail, l’angle conseillé (1 ou 2 phrases), pourquoi il intéresse nos lecteurs (1 phrase), la rubrique, les numéros des titres concernés et une note d’intérêt de 1 à 10.";
         $str = ['type' => 'string'];
-        $data = $this->claude->json('sujets', $system, $prompt, [
+        $data = $this->ai->json('sujets', $system, $prompt, [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['sujets'],
             'properties' => ['sujets' => ['type' => 'array', 'items' => [
                 'type' => 'object', 'additionalProperties' => false, 'required' => ['titre', 'angle', 'interet', 'rubrique', 'ids', 'note'],

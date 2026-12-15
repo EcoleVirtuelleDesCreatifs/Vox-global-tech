@@ -10,9 +10,20 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
-/** Appels à l'API Claude : réponse structurée, recherche web, suivi du coût et plafond mensuel. */
-class Claude
+/**
+ * Moteur de rédaction interchangeable. Trois choix sont gratuits (Gemini, Mistral, ou votre propre serveur),
+ * un seul est payant (Claude). La veille, la recherche et les contrôles sont ceux du site.
+ */
+class Ai
 {
+    public const PROVIDERS = [
+        'gemini' => ['label' => 'Google Gemini · gratuit (conseillé)', 'free' => true, 'url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
+            'models' => ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'], 'site' => 'https://aistudio.google.com/apikey', 'name' => 'Google Gemini'],
+        'mistral' => ['label' => 'Mistral · gratuit', 'free' => true, 'url' => 'https://api.mistral.ai/v1',
+            'models' => ['mistral-large-latest', 'mistral-small-latest'], 'site' => 'https://console.mistral.ai/', 'name' => 'Mistral'],
+        'local' => ['label' => 'Votre propre serveur (Ollama) · gratuit', 'free' => true, 'url' => null, 'models' => [], 'site' => 'https://ollama.com/', 'name' => 'votre serveur'],
+        'claude' => ['label' => 'Claude · payant', 'free' => false, 'url' => self::URL, 'models' => [], 'site' => 'https://platform.claude.com/', 'name' => 'Claude'],
+    ];
     public const MODELS = [
         'claude-sonnet-5-5' => 'Sonnet 5.5 · équilibré (conseillé)',
         'claude-opus-5-5' => 'Opus 5.5 · plus fin, deux fois plus cher',
@@ -21,7 +32,24 @@ class Claude
     private const URL = 'https://api.anthropic.com/v1';
     private const SEARCH_PRICE = 0.01; // dollars par recherche web
 
-    /** Clé enregistrée dans l'admin (chiffrée), sinon celle du fichier .env. */
+    public static function provider(): string
+    {
+        $p = (string) setting('desk_provider');
+
+        return isset(self::PROVIDERS[$p]) ? $p : 'gemini';
+    }
+
+    public static function info(): array
+    {
+        return self::PROVIDERS[self::provider()];
+    }
+
+    public static function free(): bool
+    {
+        return self::info()['free'];
+    }
+
+    /** Clé enregistrée dans l'admin, chiffrée. */
     public static function key(): ?string
     {
         if (filled($stored = setting('desk_key'))) {
@@ -32,7 +60,7 @@ class Claude
             }
         }
 
-        return config('services.claude.key') ?: null;
+        return self::provider() === 'claude' ? (config('services.claude.key') ?: null) : null;
     }
 
     public static function model(): string
@@ -44,19 +72,94 @@ class Claude
 
     public function ready(): bool
     {
-        return filled(self::key());
+        return self::provider() === 'local' ? filled(setting('desk_url')) && filled(setting('desk_local_model')) : filled(self::key());
     }
 
-    /** Vérifie la clé sans rien dépenser. */
+    /** Vérifie l'accès sans rien consommer. */
     public function test(): void
     {
-        $res = $this->send(fn ($h) => $h->timeout(15)->get(self::URL.'/models/'.self::model()));
+        if (self::provider() === 'claude') {
+            $this->check($this->send(fn ($h) => $h->timeout(15)->get(self::URL.'/models/'.self::model())));
+
+            return;
+        }
+        $this->check($this->open(fn ($h) => $h->timeout(15)->get($this->base().'/models')));
+    }
+
+    private function base(): string
+    {
+        return rtrim((string) (self::info()['url'] ?? setting('desk_url')), '/');
+    }
+
+    private function open(callable $call): Response
+    {
+        try {
+            $h = Http::timeout(self::provider() === 'local' ? 600 : 200)->connectTimeout(10)->acceptJson();
+
+            return $call(filled(self::key()) ? $h->withToken(self::key()) : $h);
+        } catch (Throwable $e) {
+            Log::warning('Desk VOX, moteur injoignable : '.$e->getMessage());
+            throw new RuntimeException('Le moteur de rédaction ('.self::info()['name'].') est injoignable depuis le serveur.');
+        }
+    }
+
+    /** Moteurs gratuits : même dialogue pour tous. Si un modèle est saturé, le suivant prend le relais. */
+    private function openJson(string $task, string $system, string $prompt, array $schema, int $maxTokens): array
+    {
+        $models = self::provider() === 'local' ? [(string) setting('desk_local_model')] : self::info()['models'];
+        $res = null;
+        foreach ($models as $k => $model) {
+            $body = fn (array $format, string $extra = '') => ['model' => $model, 'max_tokens' => $maxTokens, 'response_format' => $format,
+                'messages' => [['role' => 'system', 'content' => $system.$extra], ['role' => 'user', 'content' => $prompt]]];
+            $res = $this->open(fn ($h) => $h->post($this->base().'/chat/completions', $body(['type' => 'json_schema', 'json_schema' => ['name' => $task, 'strict' => true, 'schema' => $schema]])));
+            if (in_array($res->status(), [400, 422], true) && ! str_contains(strtolower($res->body()), 'api key')) {
+                // Moteur sans schéma strict : le format est décrit dans la consigne
+                $res = $this->open(fn ($h) => $h->post($this->base().'/chat/completions', $body(['type' => 'json_object'], "\n\nRéponds uniquement par un objet JSON conforme à ce schéma :\n".json_encode($schema, JSON_UNESCAPED_UNICODE))));
+            }
+            if ($res->successful()) {
+                $text = (string) $res->json('choices.0.message.content');
+                $data = json_decode(trim(preg_replace('/^```(?:json)?|```$/m', '', trim($text))), true);
+                AiUsage::create(['task' => $task, 'model' => $model, 'input_tokens' => (int) $res->json('usage.prompt_tokens'), 'output_tokens' => (int) $res->json('usage.completion_tokens'), 'cost' => 0]);
+                if (is_array($data) && self::conforms($data, $schema)) {
+                    return $data;
+                }
+                Log::warning('Desk VOX, réponse inexploitable de '.$model.' : '.$res->json('choices.0.finish_reason'));
+                continue;
+            }
+            if (! in_array($res->status(), [404, 429, 500, 502, 503, 529], true)) {
+                break;
+            }
+        }
+        if ($res?->successful()) {
+            throw new RuntimeException('La réponse de l’IA est inexploitable. Réessayez.');
+        }
+        if ($res?->status() === 429) {
+            throw new RuntimeException('Le quota gratuit est atteint pour le moment. Réessayez plus tard, au plus tard demain matin.');
+        }
         $this->check($res);
+        throw new RuntimeException('Le moteur de rédaction n’a pas répondu.');
+    }
+
+    /** Contrôle minimal : champs obligatoires et types attendus. */
+    private static function conforms(mixed $v, array $s): bool
+    {
+        return match ($s['type'] ?? null) {
+            'object' => is_array($v) && collect($s['required'] ?? [])->every(fn ($k) => array_key_exists($k, $v) && self::conforms($v[$k], $s['properties'][$k])),
+            'array' => is_array($v) && array_is_list($v) && collect($v)->every(fn ($x) => self::conforms($x, $s['items'])),
+            'string' => is_string($v), 'integer' => is_numeric($v), 'boolean' => is_bool($v),
+            default => true,
+        };
     }
 
     /** Réponse structurée selon un schéma JSON. */
     public function json(string $task, string $system, string $prompt, array $schema, int $maxTokens = 12000): array
     {
+        if (! $this->ready()) {
+            throw new RuntimeException('Aucun moteur de rédaction n’est connecté.');
+        }
+        if (self::provider() !== 'claude') {
+            return $this->openJson($task, $system, $prompt, $schema, $maxTokens);
+        }
         $this->reserve(mb_strlen($system.$prompt) / 2, $maxTokens);
         $res = $this->send(fn ($h) => $h->post(self::URL.'/messages', [
             'model' => self::model(), 'max_tokens' => $maxTokens, 'system' => $system,
@@ -131,7 +234,7 @@ class Claude
     private function reserve(float $in, int $out): void
     {
         if (! $this->ready()) {
-            throw new RuntimeException('Aucune clé API Claude n’est enregistrée.');
+            throw new RuntimeException('Aucun moteur de rédaction n’est connecté.');
         }
         [$pi, $po] = $this->prices();
         if (AiUsage::monthCost() + ($in * $pi + $out * $po) / 1e6 > (float) setting('desk_budget')) {
@@ -156,15 +259,15 @@ class Claude
         if ($res->successful()) {
             return;
         }
-        $msg = mb_substr((string) $res->json('error.message'), 0, 300);
+        $msg = mb_substr((string) (data_get($res->json(), 'error.message') ?? data_get($res->json(), '0.error.message')), 0, 300);
         Log::warning('Desk VOX, API '.$res->status().' : '.$msg);
         throw new RuntimeException(match (true) {
-            in_array($res->status(), [401, 403], true) => 'La clé API Claude est refusée.',
-            $res->status() === 429 => 'Trop de demandes à l’API Claude : réessayez dans quelques minutes.',
-            $res->status() >= 500 => 'L’API Claude est momentanément indisponible.',
+            in_array($res->status(), [401, 403], true) || ($res->status() === 400 && stripos($res->body(), 'api key') !== false) => 'La clé est refusée par '.self::info()['name'].'.',
+            $res->status() === 429 => 'Trop de demandes : réessayez dans quelques minutes.',
+            $res->status() >= 500 => 'Le moteur de rédaction est momentanément indisponible.',
             str_contains($msg, 'not enabled') => 'La recherche web est désactivée sur votre compte Claude (Settings › Capabilities).',
             stripos($msg, 'credit') !== false => 'Le crédit de votre compte Claude est épuisé.',
-            default => 'L’API Claude a refusé la demande (code '.$res->status().').',
+            default => 'Le moteur de rédaction a refusé la demande (code '.$res->status().').',
         });
     }
 

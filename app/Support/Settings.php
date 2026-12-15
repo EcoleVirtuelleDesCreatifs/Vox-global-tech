@@ -42,7 +42,10 @@ class Settings
         'desk_mail' => true,
         'desk_count' => 8,           // sujets proposés par édition
         'desk_budget' => 30,         // plafond mensuel de dépense IA, en dollars
-        'desk_key' => '',            // clé API, chiffrée avec la clé de l'application
+        'desk_provider' => 'gemini', // moteur de rédaction : gemini, mistral, local (gratuits) ou claude (payant)
+        'desk_key' => '',            // clé du moteur, chiffrée avec la clé de l'application
+        'desk_url' => '',            // moteur « local » : adresse du serveur compatible
+        'desk_local_model' => '',
         'desk_model' => 'claude-sonnet-5-5',
         'desk_hours' => [7, 12, 17], // heures des éditions de la veille
         'desk_week' => ['Startups et financements', 'Innovation africaine', 'Portrait d’un talent', 'Décryptage d’une actualité mondiale vue d’Afrique', 'Formations, métiers et opportunités', 'Le meilleur de la semaine', 'Le meilleur de la semaine'],
