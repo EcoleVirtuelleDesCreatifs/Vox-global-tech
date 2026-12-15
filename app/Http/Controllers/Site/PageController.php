@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\AdSlot;
 use App\Models\Article;
-use App\Models\Author;
 use App\Models\Publication;
 use App\Models\Rubrique;
 use App\Models\Submission;
@@ -63,7 +62,7 @@ class PageController extends Controller
         $seo->canonical = $charte ? route('charte') : route('apropos');
         $seo->add(['@type' => $charte ? 'WebPage' : 'AboutPage', '@id' => $seo->canonical.'#about', 'url' => $seo->canonical, 'about' => ['@id' => $seo->siteUrl().'/#organization']]);
 
-        return view('site.about', ['charte' => $charte, 'authors' => Author::orderBy('id')->get()]);
+        return view('site.about', ['charte' => $charte]);
     }
 
     public function advertise(Seo $seo)

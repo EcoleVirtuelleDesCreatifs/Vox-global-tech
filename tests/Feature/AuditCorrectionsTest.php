@@ -65,6 +65,7 @@ class AuditCorrectionsTest extends TestCase
         Cache::flush();
         $this->get('/')->assertDontSee('Espace admin')->assertDontSee('data-ad-mobile', false);
         $this->actingAs($this->admin())->get('/')->assertDontSee('Espace admin');
+        $this->get(route('apropos'))->assertOk()->assertDontSee('ab-equipe', false)->assertDontSee('<h2>La rédaction</h2>', false);
         $this->get(route('annoncer'))->assertOk()->assertDontSee('Tarifs de lancement')->assertSee('Demander une proposition');
     }
 

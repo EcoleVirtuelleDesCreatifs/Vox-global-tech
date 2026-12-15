@@ -93,7 +93,6 @@ class Seo
             'ethicsPolicy' => route('charte'),
             'correctionsPolicy' => route('charte').'#ab-charte',
             'verificationFactCheckingPolicy' => route('charte').'#ab-charte',
-            'masthead' => route('apropos').'#ab-equipe',
             'contactPoint' => [['@type' => 'ContactPoint', 'contactType' => 'customer support', 'email' => setting('email_redaction'), 'url' => route('contact'), 'availableLanguage' => 'fr']],
             'sameAs' => $social ?: null,
         ]);

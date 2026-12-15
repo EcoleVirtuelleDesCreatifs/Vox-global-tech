@@ -88,7 +88,7 @@ class ListingController extends Controller
         if ($articles->total() === 0) {
             $seo->noindex();
         }
-        $seo->crumbs([['Accueil', route('home')], ['La rédaction', route('apropos').'#ab-equipe'], [$author->name, route('auteur', $author)]]);
+        $seo->crumbs([['Accueil', route('home')], ['À propos', route('apropos')], [$author->name, route('auteur', $author)]]);
         $seo->add(['@type' => 'ProfilePage', '@id' => route('auteur', $author).'#profile', 'url' => route('auteur', $author), 'mainEntity' => $seo->person($author)]);
 
         return view('site.author', compact('author', 'articles'));

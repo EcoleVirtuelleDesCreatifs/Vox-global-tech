@@ -5,7 +5,7 @@
   <p>Chaque innovation mérite d’être comprise. Chaque avancée technologique mérite d’être racontée avec rigueur.</p></div></section>
 <div class="wrap about">
   <nav class="about-nav" aria-label="Sections">
-    @foreach ([['ab-qui', 'Qui sommes-nous'], ['ab-vision', 'Vision et mission'], ['ab-valeurs', 'Valeurs'], ['ab-public', 'Public'], ['ab-ligne', 'Ligne éditoriale'], ['ab-charte', 'Charte et vérification'], ['ab-equipe', 'Équipe'], ['ab-contact', 'Contact']] as $t)
+    @foreach ([['ab-qui', 'Qui sommes-nous'], ['ab-vision', 'Vision et mission'], ['ab-valeurs', 'Valeurs'], ['ab-public', 'Public'], ['ab-ligne', 'Ligne éditoriale'], ['ab-charte', 'Charte et vérification'], ['ab-contact', 'Contact']] as $t)
       <a href="#{{ $t[0] }}">{{ $t[1] }}</a>
     @endforeach
   </nav>
@@ -32,8 +32,6 @@
         <div><h3 class="h-sm">Avant publication, la rédaction</h3><ul class="check"><li>identifie l’origine de l’information ;</li><li>vérifie l’identité et la crédibilité des sources ;</li><li>contrôle dates, chiffres, documents et déclarations ;</li><li>recoupe les faits essentiels si nécessaire ;</li><li>vérifie l’authenticité et le contexte des images ;</li><li>sollicite les parties concernées en cas d’allégations sensibles ;</li><li>signale les incertitudes qui subsistent ;</li><li>fait valider le contenu selon le circuit éditorial interne.</li></ul></div>
       </div>
       <p class="callout">Les outils d’intelligence artificielle peuvent assister le travail rédactionnel, mais leurs réponses ne constituent pas des preuves suffisantes. Les erreurs significatives publiées sont corrigées de manière transparente.</p></section>
-    <section id="ab-equipe"><h2>La rédaction</h2>
-      <div class="team">@foreach ($authors as $a)<a href="{{ route('auteur', $a) }}" class="member"><span class="av lg" aria-hidden="true">{{ $a->initials() }}</span><span class="by-name">{{ $a->name }}</span><span class="meta">{{ $a->role }}</span></a>@endforeach</div></section>
     <section id="ab-contact"><h2>Contact</h2>
       <dl class="spec"><div><dt>E-mail</dt><dd><a href="mailto:{{ setting('email_redaction') }}">{{ setting('email_redaction') }}</a></dd></div>@if (setting('phone'))<div><dt>Téléphone</dt><dd>{{ setting('phone') }}</dd></div>@endif<div><dt>Projet initié par</dt><dd>École Virtuelle des Créatifs (EVC)</dd></div></dl>
       <a class="btn btn-ink" href="{{ route('contact') }}">Écrire à la rédaction</a></section>
