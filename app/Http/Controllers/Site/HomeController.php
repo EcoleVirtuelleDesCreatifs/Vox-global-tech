@@ -26,24 +26,44 @@ class HomeController extends Controller
             $hero = $pub->where('is_featured', true)->concat($pub->where('is_featured', false))->take(5)->values();
             $heroIds = $hero->pluck('id');
             $by = $pub->groupBy(fn ($a) => $a->rubrique?->slug);
-            $talents = $by->get('talents', collect());
-            $spot = $talents->first(fn ($a) => ! $heroIds->contains($a->id) && $a->quote()) ?? $talents->first();
+            // Chaque article n'apparaît qu'une fois : on prend d'abord ceux qui ne sont pas encore affichés.
+            $used = $heroIds->all();
+            $take = function ($list, int $n) use (&$used) {
+                [$seen, $new] = $list->partition(fn ($a) => in_array($a->id, $used, true));
+                $out = $new->concat($seen)->take($n)->values();
+                $used = array_merge($used, $out->pluck('id')->all());
+
+                return $out;
+            };
+            // Dernières publications : au plus deux par rubrique, pour montrer la diversité du média.
+            $fresh = $pub->reject(fn ($a) => $heroIds->contains($a->id));
+            $mixed = $fresh->groupBy('rubrique_id')->flatMap(fn ($g) => $g->take(2))->sortBy([['published_at', 'desc'], ['id', 'desc']]);
+            $latest = $take($mixed->concat($fresh)->unique('id')->values(), 6);
+            $flash = $take($by->get('actualites', collect()), 8);
+            $talents = $take($by->get('talents', collect()), 4);
+            $spot = $by->get('talents', collect())->first(fn ($a) => ! in_array($a->id, $used, true) && $a->quote());
+            $innovations = $take($by->get('innovations', collect()), 8);
+            $startups = $take($by->get('startups', collect()), 4);
             $decr = $by->get('decryptages', collect());
-            $feature = $decr->first(fn ($a) => ! in_array($a->nature, ['Fact-check', 'Opinion'], true));
-            $fc = $decr->first(fn ($a) => (bool) $a->verdict);
-            $others = $decr->reject(fn ($a) => $a->is($feature) || $a->is($fc))->take(3)->values();
+            $fc = $decr->first(fn ($a) => $a->verdict && ! in_array($a->id, $used, true));
+            $feature = $take($decr->reject(fn ($a) => $a->is($fc) || in_array($a->nature, ['Fact-check', 'Opinion'], true)), 1)->first();
+            $others = $take($decr->reject(fn ($a) => $a->is($feature) || $a->is($fc)), $fc ? 2 : 3);
+            $campus = $take($by->get('campus', collect()), 3);
 
             return [
                 'hero' => $hero,
-                'flash' => $pub->take(8),
-                'latest' => $pub->reject(fn ($a) => $heroIds->contains($a->id))->take(6)->values(),
-                'by' => $by,
+                'flash' => $flash->isNotEmpty() ? $flash : $pub->take(8),
+                'latest' => $latest,
+                'talents' => $talents,
+                'innovations' => $innovations,
+                'startups' => $startups,
+                'campus' => $campus,
                 'spotlight' => $spot,
                 'decryptFeature' => $feature,
                 'factcheck' => $fc,
                 'decryptOthers' => $others,
                 'opportunities' => Opportunity::where(fn ($q) => $q->whereNull('deadline')->orWhereDate('deadline', '>=', now()))->orderBy('deadline')->limit(4)->get(),
-                'dossiers' => Dossier::with(['articles' => fn ($q) => $q->published()])->orderBy('position')->get(),
+                'dossiers' => Dossier::whereHas('articles', fn ($q) => $q->published())->with(['articles' => fn ($q) => $q->published()->with('cover')])->orderBy('position')->limit(2)->get(),
                 'rubs' => $rubs,
             ];
         });

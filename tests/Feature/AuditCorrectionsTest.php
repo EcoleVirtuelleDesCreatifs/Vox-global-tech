@@ -258,4 +258,21 @@ class AuditCorrectionsTest extends TestCase
         \App\Support\SiteCache::flush();
         $this->get(route('rubrique', $r))->assertOk()->assertDontSee('Sous-rubrique vide');
     }
+
+    public function test_home_shows_each_article_only_once(): void
+    {
+        $tpl = Article::published()->firstOrFail()->getAttributes();
+        unset($tpl['id']);
+        foreach (\App\Models\Rubrique::pluck('id') as $r) {
+            for ($i = 0; $i < 14; $i++) {
+                Article::insert(array_merge($tpl, ['slug' => "h-$r-$i", 'rubrique_id' => $r, 'nature' => 'Article', 'verdict' => null, 'is_featured' => false, 'published_at' => now()->subMinutes($i + 1)->toDateTimeString()]));
+            }
+        }
+        \App\Support\SiteCache::flush();
+        $this->get('/')->assertOk();
+        $h = \Illuminate\Support\Facades\Cache::get('vox.home');
+        $ids = collect(['hero', 'flash', 'latest', 'talents', 'innovations', 'startups', 'campus', 'decryptOthers'])->flatMap(fn ($k) => $h[$k]->pluck('id'))
+            ->concat([$h['decryptFeature']?->id, $h['factcheck']?->id, $h['spotlight']?->id])->filter();
+        $this->assertSame($ids->unique()->count(), $ids->count());
+    }
 }

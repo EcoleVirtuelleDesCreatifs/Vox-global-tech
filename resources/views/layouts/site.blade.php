@@ -114,7 +114,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
     <div class="wrap">
       <div class="f-top">
         <div class="f-brand">@include('partials.logo')<p class="sig">{{ setting('tagline') }}</p><p class="f-evc">Un média initié par l’École Virtuelle des Créatifs (EVC).</p></div>
-        @include('partials.nl-form', ['source' => 'Pied de page', 'variant' => 'footer', 'class' => 'f-news'])
+        @if (($page ?? '') !== 'home')@include('partials.nl-form', ['source' => 'Pied de page', 'variant' => 'footer', 'class' => 'f-news'])@endif
       </div>
       <div class="foot-grid five">
         <div><h2>Rubriques</h2>@foreach ($navRubriques as $r)<a href="{{ route('rubrique', $r) }}">{{ $r->name }}</a>@endforeach</div>

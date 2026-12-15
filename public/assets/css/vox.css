@@ -244,3 +244,20 @@ a.chip { text-decoration: none; }
   .dsx { padding-block: 1.4rem 3.5rem; } .dsx-grid { gap: .7rem; } .dsx-grid a { padding: 1rem; }
   .list-num li { display: block; } .list-num .dl-n, .list-num .card-chapo, .list-num .m-au { display: none; } .list-num .card-a.row .card-link { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: .9rem; padding-block: 1.1rem; } .list-num .card-a.row .art-visual { width: 112px; aspect-ratio: 1; } .list-num .card-title { font-size: 1.08rem; }
 }
+
+/* ---------- Accueil ---------- */
+.home .block { padding-top: clamp(2.8rem, 2rem + 2.6vw, 4.6rem); } .home .block.first { padding-top: 2.4rem; } .home .block.first .bh { margin-bottom: .6rem; }
+.home .bh { margin-bottom: 1.8rem; padding-bottom: 1rem; gap: .8rem 2rem; } .home .bh h2 { font-size: clamp(1.7rem, 1.35rem + 1.2vw, 2.4rem); margin: .4rem 0 .2rem; }
+.home .rcard .art-visual { aspect-ratio: 16/10; } .home .bh-p { font-size: 1rem; }
+.home .spot { margin-top: clamp(2.8rem, 2rem + 2.6vw, 4.6rem); } .home .spot-in { padding-block: clamp(3rem, 2.4rem + 3vw, 5rem); } .home .spot-q { font-size: clamp(1.6rem, 1.1rem + 2vw, 2.8rem); max-width: 32ch; line-height: 1.18; }
+.home .dsx-item:last-child { border-bottom: 0; margin-bottom: 0; } .home .nl-band { margin-top: 0; }
+@media (max-width: 767.98px) {
+  .home .m-au, .home .k-sep, .home .card-a .type { display: none; } .home .talents-grid, .home .reveler { gap: 1.4rem; } .home .tg-side, .home .rev-side { gap: 0; }
+  .home .list-rows .card-chapo { display: none; }
+  .home .list-rows .card-link, .home .list-rows-m .card-link, .home .card-a.row-sm .card-link { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: .9rem; align-items: start; padding-block: 1rem; border-bottom: 1px solid var(--line); margin: 0; }
+  .home .list-rows .art-visual, .home .list-rows-m .art-visual, .home .card-a.row-sm .art-visual { width: 112px; aspect-ratio: 1; min-height: 0; margin: 0; }
+  .home .list-rows .card-title, .home .list-rows-m .card-title, .home .row-sm .card-title { font-size: 1.08rem; line-height: 1.3; } .home .list-rows-m { gap: 0; } .home .kicker { margin-bottom: .2rem; }
+  .home .first .news-box { display: none; } .home .hs-stage { height: 540px; } .home .hs-in { padding-bottom: 6.5rem; }
+}
+.home .ad-band-home + .block.first { padding-top: 2.2rem !important; }
+.home .startups .m-au, .home .campus-arts .m-au, .home .row-sm .m-au, .home .startups .type, .home .startups .k-sep, .home .campus-arts .type, .home .campus-arts .k-sep { display: none; }

@@ -21,10 +21,11 @@ class SiteAuditTest extends TestCase
         Article::insert($rows);
         SiteCache::flush();
         $this->get('/')->assertOk();
-        $by = \Illuminate\Support\Facades\Cache::get('vox.home')['by'];
-        foreach (['talents', 'innovations', 'actualites', 'startups', 'decryptages', 'campus'] as $rubrique) {
-            $this->assertNotEmpty($by->get($rubrique), $rubrique);
+        $home = \Illuminate\Support\Facades\Cache::get('vox.home');
+        foreach (['talents', 'innovations', 'flash', 'startups', 'campus'] as $section) {
+            $this->assertNotEmpty($home[$section], $section);
         }
+        $this->assertNotNull($home['decryptFeature']);
     }
 
     public function test_collective_newsroom_is_not_presented_as_a_person(): void
