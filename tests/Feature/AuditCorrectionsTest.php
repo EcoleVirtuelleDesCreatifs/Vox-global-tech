@@ -64,7 +64,8 @@ class AuditCorrectionsTest extends TestCase
         Campaign::where('slot', 'mobile')->delete();
         Cache::flush();
         $this->get('/')->assertDontSee('Espace admin')->assertDontSee('data-ad-mobile', false);
-        $this->actingAs($this->admin())->get('/')->assertSee('Espace admin');
+        $this->actingAs($this->admin())->get('/')->assertDontSee('Espace admin');
+        $this->get(route('annoncer'))->assertOk()->assertDontSee('Tarifs de lancement')->assertSee('Demander une proposition');
     }
 
     public function test_scheduler_heartbeat_and_retention(): void

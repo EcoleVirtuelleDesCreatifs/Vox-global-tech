@@ -5,12 +5,6 @@
 <div class="wrap">
   <h2>Nos emplacements</h2>
   <div class="slots">@foreach ($slots as $s)<div class="slot-card"><div class="slot-prev sp-{{ $s->code }}"><span>{{ $s->size }}</span></div><h3>{{ $s->name }}</h3><p class="meta mb-0">{{ $s->location }}</p></div>@endforeach</div>
-  <h2 class="mt-5">Tarifs de lancement</h2>
-  <div class="table-wrap"><table class="tbl"><thead><tr><th>Format</th><th>Détail</th><th class="num">Prix HT</th></tr></thead><tbody>
-    @foreach ([['Publication sponsorisée','Facebook, Instagram, LinkedIn',50000],['Article sponsorisé','Rédaction + relais réseaux',150000],['Bannière sur le site','Page d’accueil, 1 mois',100000],['Mention newsletter','1 envoi',40000],['Contenu sponsorisé','Format article dans les fils, signalé « Partenaire »',150000],['Partenaire de rubrique','« Rubrique présentée par », 1 mois',300000],['Sponsor de la newsletter','Encadré dans la Newsletter VOX, 1 envoi',40000],['Pack Découverte','1 article, 2 publications, 1 newsletter',240000],['Pack Visibilité','1 mois',690000],['Pack Partenaire officiel','3 mois',2200000]] as $r)
-      <tr><td>{{ $r[0] }}</td><td>{{ $r[1] }}</td><td class="num">{{ fcfa($r[2]) }}</td></tr>
-    @endforeach
-  </tbody></table></div>
   <div class="form-shell mt-5" id="formulaire">
     <div><h2>Demander une proposition</h2><p class="lead-muted">Réponse sous 48 heures ouvrées. Chaque contenu payant est signalé comme partenariat.</p></div>
     <div class="form-card">
