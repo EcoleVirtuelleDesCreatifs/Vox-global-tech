@@ -43,7 +43,8 @@
 <section class="flash" aria-label="Flash Tech">
   <div class="wrap flash-in">
     <h2 class="flash-lbl"><span class="live"></span>Flash Tech</h2>
-    <div class="flash-tk"><div class="flash-track">
+    <div class="flash-tk">{{-- Vitesse de lecture constante, quelle que soit la longueur des titres --}}
+    <div class="flash-track" style="animation-duration: {{ max(60, (int) round($flash->sum(fn ($a) => mb_strlen($a->title) + 32) * .17)) }}s">
       @foreach ([1, 2] as $n)
         @foreach ($flash as $a)
           <a href="{{ $a->url() }}" @if($n === 2) tabindex="-1" aria-hidden="true" @endif><time datetime="{{ $a->published_at?->toDateString() }}">{{ fr_date($a->published_at, true) }}</time><b>{{ $a->rubrique?->name }}</b>{{ $a->title }}</a>
