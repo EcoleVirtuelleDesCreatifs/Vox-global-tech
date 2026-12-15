@@ -68,7 +68,7 @@
         <p class="note">Rendu approximatif dans l’emplacement <strong data-ad-size>{{ $slots->firstWhere('code', old('slot', $c->slot))?->size ?? $slots->first()?->size }}</strong>.</p>
         <div class="ad ad-preview has-img" data-ad-preview>
           <span class="ad-tag">Publicité</span>
-          <a class="ad-img" href="#" tabindex="-1" data-prev-img @if ($fmt === 'texte') hidden @endif><img src="{{ $c->imageUrl() ?: '' }}" alt="" @unless ($c->image_path) hidden @endunless data-prev-src></a>
+          <a class="ad-img" href="#" tabindex="-1" aria-label="Aperçu de l’annonce" data-prev-img @if ($fmt === 'texte') hidden @endif><img src="{{ $c->imageUrl() ?: '' }}" alt="" @unless ($c->image_path) hidden @endunless data-prev-src></a>
           <a class="ad-live" href="#" tabindex="-1" data-prev-txt @if ($fmt !== 'texte') hidden @endif><span class="adv" data-prev-adv>{{ $c->advertiser ?: 'Annonceur' }}</span><span class="ad-title" data-prev-title>{{ $c->format === 'texte' ? $c->title : 'Votre message' }}</span><span class="ad-cta" data-prev-cta>{{ $c->cta ?: 'Découvrir' }}</span></a>
         </div>
         @if ($c->exists && $c->hasVisual())<p class="note mt-2 mb-0">Visuel actuel : {{ $c->image_width }} × {{ $c->image_height }} px. Choisissez un fichier seulement pour le remplacer.</p>@endif

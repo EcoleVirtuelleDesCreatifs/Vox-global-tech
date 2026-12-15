@@ -5,7 +5,7 @@
 <div class="adm-head"><div><h1>Réglages</h1><p class="muted mb-0">Identité du média, référencement, réseaux sociaux, modération, notifications et données.</p></div>
   <a class="btn btn-ghost" href="{{ route('admin.diagnostic') }}">Lancer le diagnostic</a></div>
 <div class="tabs" role="group" aria-label="Sections">
-  @foreach ($tabs as $k => $l)<a href="{{ route('admin.settings', ['onglet' => $k]) }}" aria-pressed="{{ $tab === $k ? 'true' : 'false' }}">{{ $l }}</a>@endforeach
+  @foreach ($tabs as $k => $l)<a href="{{ route('admin.settings', ['onglet' => $k]) }}" aria-current="{{ $tab === $k ? 'true' : 'false' }}">{{ $l }}</a>@endforeach
 </div>
 
 @if ($tab !== 'data')

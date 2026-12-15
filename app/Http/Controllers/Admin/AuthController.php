@@ -72,7 +72,12 @@ class AuthController extends Controller
     public function sendReset(Request $r)
     {
         $r->validate(['email' => 'required|email']);
-        Password::sendResetLink($r->only('email'));
+        try {
+            Password::sendResetLink($r->only('email'));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Réinitialisation impossible : '.$e->getMessage());
+            if ($user = User::where('email', $r->input('email'))->first()) Password::deleteToken($user);
+        }
 
         // Réponse identique que le compte existe ou non (pas de divulgation)
         return back()->with('ok', 'Si un compte correspond à cette adresse, un lien vient d’être envoyé.');

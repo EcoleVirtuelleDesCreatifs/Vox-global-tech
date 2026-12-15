@@ -22,7 +22,7 @@
   <section class="panel span-2"><h2>Campagnes publicitaires</h2><div class="chart-box">{!! Chart::bars($campaigns->pluck('advertiser')->all(), $campaigns->pluck('impressions')->all(), 220) !!}</div>
     <p class="note mb-0">Impressions cumulées par annonceur · <a href="{{ route('admin.ads') }}">détail et CTR</a></p></section>
   <section class="panel span-3"><h2>Articles les plus lus</h2>
-    <div class="table-wrap"><table class="tbl"><thead><tr><th>Titre</th><th>Rubrique</th><th>Auteur</th><th class="num">Lectures</th></tr></thead>
+    <div class="table-wrap" tabindex="0"><table class="tbl"><thead><tr><th>Titre</th><th>Rubrique</th><th>Auteur</th><th class="num">Lectures</th></tr></thead>
     <tbody>@foreach ($top as $a)<tr><td><a href="{{ route('admin.articles.edit', $a->id) }}">{{ $a->title }}</a></td><td>{{ $a->rubrique?->name }}</td><td>{{ $a->author?->name }}</td><td class="num">{{ nf($a->views) }}</td></tr>@endforeach</tbody></table></div></section>
   <section class="panel"><h2>À venir</h2>
     <ul class="feed">@forelse ($upcoming as $a)<li><span class="f-date">{{ $a->published_at?->format('d/m') }}</span><div><a href="{{ route('admin.articles.edit', $a->id) }}">{{ $a->title }}</a><div class="meta">{{ $a->status === 'programmé' ? 'Programmé' : 'Brouillon' }} · {{ $a->author?->name }}</div></div></li>@empty<li class="muted">Rien de programmé.</li>@endforelse</ul>

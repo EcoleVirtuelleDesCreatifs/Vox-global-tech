@@ -102,9 +102,9 @@ a.chip { text-decoration: none; }
 .ok-t { color: var(--ok); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .mega, .drawer, .vx-toast { animation: none; } .hs-slide, .hs-slide .hs-bg { transition: none; } }
 .seg a { border-radius: 999px; padding: .45rem .9rem; font-weight: 500; color: var(--muted); min-height: 38px; display: inline-flex; align-items: center; }
-.seg a[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg a[aria-current="true"] { background: var(--ink); color: var(--bg); }
 .tabs a { padding: .8rem 1rem; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
-.tabs a[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--red); }
+.tabs a[aria-current="true"] { color: var(--ink); border-bottom-color: var(--red); }
 .adm-nav-foot form { display: contents; }
 .writing-editor { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .writing-tools { display: flex; flex-wrap: wrap; gap: .3rem; padding: .7rem; border-bottom: 1px solid var(--line); background: var(--surface-2); }
@@ -120,3 +120,12 @@ a.chip { text-decoration: none; }
 
 /* Contact : les longues adresses e-mail ne débordent plus sur mobile */
 .spec dd { min-width: 0; overflow-wrap: anywhere; }
+
+/* Utilisateurs : tableau compact */
+.tbl-users .form-select { max-width: 170px; }
+.tbl-users th, .tbl-users td { padding-inline: .65rem; }
+.tbl-users td:first-child { min-width: 210px; max-width: 270px; overflow-wrap: anywhere; }
+.cal-wrap { position: relative; }
+.adm-content code { color: var(--ink); background: var(--bg); padding: .1em .35em; border-radius: 5px; overflow-wrap: anywhere; }
+.adm-head > * { min-width: 0; max-width: 100%; }
+.adm-head .d-flex { flex-wrap: wrap; }

@@ -16,7 +16,7 @@ class Chart
         $n = max(1, count($labels) - 1);
         $x = fn ($i) => $pl + ($w - $pl - $pr) * $i / $n;
         $y = fn ($v) => $pt + ($h - $pt - $pb) * (1 - $v / $max);
-        $svg = '<svg class="vx-chart" viewBox="0 0 '.$w.' '.$h.'" preserveAspectRatio="none" role="img">';
+        $svg = '<svg class="vx-chart" viewBox="0 0 '.$w.' '.$h.'" preserveAspectRatio="none" role="img" aria-label="Graphique des statistiques">';
         for ($g = 0; $g <= 4; $g++) {
             $v = $max * $g / 4; $yy = round($y($v), 1);
             $svg .= '<line class="grid" x1="'.$pl.'" x2="'.($w - $pr).'" y1="'.$yy.'" y2="'.$yy.'"/><text class="axis" x="'.($pl - 8).'" y="'.($yy + 4).'" text-anchor="end">'.self::short($v).'</text>';
@@ -46,7 +46,7 @@ class Chart
     {
         $w = 900; $pb = $showAxis ? 24 : 4; $max = max(1, ...$values ?: [1]);
         $n = max(1, count($values)); $gap = 6; $bw = ($w - $gap * ($n - 1)) / $n;
-        $svg = '<svg class="vx-chart" viewBox="0 0 '.$w.' '.$h.'" preserveAspectRatio="none" role="img">';
+        $svg = '<svg class="vx-chart" viewBox="0 0 '.$w.' '.$h.'" preserveAspectRatio="none" role="img" aria-label="Graphique des statistiques">';
         $step = max(1, (int) ceil($n / 12));
         foreach ($values as $i => $v) {
             $bh = ($h - $pb - 4) * $v / $max; $xx = $i * ($bw + $gap);
@@ -62,7 +62,7 @@ class Chart
     public static function donut(array $items): string
     {
         $total = max(1, array_sum(array_column($items, 'n')));
-        $r = 15.915; $off = 25; $svg = '<div class="donut-wrap"><svg viewBox="0 0 42 42" class="vx-chart" role="img">';
+        $r = 15.915; $off = 25; $svg = '<div class="donut-wrap"><svg viewBox="0 0 42 42" class="vx-chart" role="img" aria-label="Graphique des statistiques">';
         $svg .= '<circle cx="21" cy="21" r="'.$r.'" fill="none" stroke="var(--surface-2)" stroke-width="6"/>';
         $legend = '<ul>';
         foreach (array_values($items) as $i => $it) {

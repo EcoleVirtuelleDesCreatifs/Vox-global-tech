@@ -4,7 +4,7 @@
 <div class="adm-head"><div><h1>Commentaires</h1><p class="muted mb-0">Modérez les réactions des lecteurs avant publication. Le lecteur est prévenu par e-mail de la publication et des réponses.</p></div></div>
 <div class="tabs" role="group" aria-label="Filtrer">
   @foreach ([['en attente', 'En attente'], ['approuvé', 'Approuvés'], ['spam', 'Indésirables'], ['refusé', 'Refusés'], ['tous', 'Tous']] as [$k, $l])
-    <a href="{{ route('admin.comments', ['statut' => $k]) }}" aria-pressed="{{ $f === $k ? 'true' : 'false' }}">{{ $l }} ({{ $k === 'tous' ? $total : ($counts[$k] ?? 0) }})</a>
+    <a href="{{ route('admin.comments', ['statut' => $k]) }}" aria-current="{{ $f === $k ? 'true' : 'false' }}">{{ $l }} ({{ $k === 'tous' ? $total : ($counts[$k] ?? 0) }})</a>
   @endforeach
 </div>
 <div class="inbox">

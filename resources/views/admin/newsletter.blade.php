@@ -29,7 +29,7 @@
 </form>
 @endif
 
-<div class="panel p-0"><div class="table-wrap"><table class="tbl">
+<div class="panel p-0"><div class="table-wrap" tabindex="0"><table class="tbl">
   <thead><tr><th>Objet</th><th>Date</th><th class="num">Destinataires</th><th class="num">Ouvertures</th><th class="num">Clics</th><th>État</th></tr></thead>
   <tbody>
   @forelse ($newsletters as $n)

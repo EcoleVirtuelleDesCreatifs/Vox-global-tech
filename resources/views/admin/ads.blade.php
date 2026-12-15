@@ -38,7 +38,7 @@
   <ul class="bars">@foreach ($revenue as $r)<li><span class="bl">{{ $r['s']->name }}</span><span class="bt"><i style="width:{{ $r['v'] / $mx * 100 }}%"></i></span><span class="bv">{{ fcfa($r['v']) }}</span></li>@endforeach</ul>
   <p class="note mb-0">Total engagé : <strong>{{ fcfa($revenue->sum('v')) }}</strong></p></div>
 
-<div class="panel p-0 mt-4"><div class="table-wrap"><table class="tbl">
+<div class="panel p-0 mt-4"><div class="table-wrap" tabindex="0"><table class="tbl">
   <thead><tr><th>Annonce</th><th>Emplacement</th><th>Période</th><th class="num">Poids</th><th class="num">Budget</th><th class="num">Impressions</th><th class="num">Clics</th><th class="num">CTR</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   @forelse ($campaigns as $c)

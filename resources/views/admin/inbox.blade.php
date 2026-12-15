@@ -3,8 +3,8 @@
 @section('content')
 <div class="adm-head"><div><h1>Boîte de réception</h1><p class="muted mb-0">Propositions de talents, demandes d’annonceurs et messages envoyés depuis le site. Chaque envoi déclenche un accusé de réception au lecteur et une alerte à la rédaction.</p></div></div>
 <div class="tabs" role="group" aria-label="Filtrer">
-  <a href="{{ route('admin.inbox') }}" aria-pressed="{{ $tab === 'talents' ? 'true' : 'false' }}">Propositions de talents ({{ $subsCount }})</a>
-  <a href="{{ route('admin.inbox', ['onglet' => 'messages']) }}" aria-pressed="{{ $tab === 'messages' ? 'true' : 'false' }}">Annonceurs et contact ({{ $leadsCount }})@if ($unread) · {{ $unread }} non lu(s)@endif</a>
+  <a href="{{ route('admin.inbox') }}" aria-current="{{ $tab === 'talents' ? 'true' : 'false' }}">Propositions de talents ({{ $subsCount }})</a>
+  <a href="{{ route('admin.inbox', ['onglet' => 'messages']) }}" aria-current="{{ $tab === 'messages' ? 'true' : 'false' }}">Annonceurs et contact ({{ $leadsCount }})@if ($unread) · {{ $unread }} non lu(s)@endif</a>
 </div>
 
 @if ($tab === 'talents')

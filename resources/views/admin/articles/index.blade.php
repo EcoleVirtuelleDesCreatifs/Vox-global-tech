@@ -14,7 +14,7 @@
     @can('publish')<button class="mini-btn" name="do" value="publish">Publier</button><button class="mini-btn" name="do" value="unpublish">Repasser en brouillon</button>@endcan
     @can('edit-others')<button class="mini-btn" name="do" value="feature">Mettre à la une</button><button class="mini-btn" name="do" value="unfeature">Retirer de la une</button><button class="mini-btn danger" name="do" value="delete" data-confirm="Supprimer définitivement les articles sélectionnés ?">Supprimer</button>@endcan
     <button class="mini-btn" type="button" data-bulk-clear>Annuler</button></div>
-  <div class="panel p-0"><div class="table-wrap"><table class="tbl">
+  <div class="panel p-0"><div class="table-wrap" tabindex="0"><table class="tbl">
     <thead><tr><th class="cb"><input class="form-check-input" type="checkbox" data-check-all aria-label="Tout sélectionner"></th><th>Titre</th><th>Type</th><th>Rubrique</th><th>Auteur</th><th>Date</th><th class="num">Lectures</th><th>Statut</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
       @forelse ($articles as $a)

@@ -7,12 +7,12 @@
     @foreach ($rubriques as $r)
       <details class="mb-2" @if ($loop->first) open @endif><summary>{{ $r->name }} <span class="meta">· {{ $r->articles_count }} article(s) · {{ count($r->subs ?? []) }} sous-rubrique(s)</span></summary>
         <form method="POST" action="{{ route('admin.rubriques.update', $r->id) }}" class="row g-2 mt-1">@csrf @method('PUT')
-          <div class="col-md-5"><label class="form-label">Nom</label><input name="name" class="form-control form-control-sm" value="{{ $r->name }}" required></div>
-          <div class="col-md-5"><label class="form-label">Pilier</label><input name="pillar" class="form-control form-control-sm" value="{{ $r->pillar }}"></div>
-          <div class="col-md-2"><label class="form-label">Ordre</label><input name="position" type="number" min="0" class="form-control form-control-sm" value="{{ $r->position }}"></div>
-          <div class="col-12"><label class="form-label">Promesse</label><input name="promise" class="form-control form-control-sm" value="{{ $r->promise }}"></div>
-          <div class="col-12"><label class="form-label">Objectif (description SEO)</label><textarea name="description" rows="2" class="form-control form-control-sm">{{ $r->description }}</textarea></div>
-          <div class="col-12"><label class="form-label">Sous-rubriques (séparées par des virgules)</label><input name="subs" class="form-control form-control-sm" value="{{ implode(', ', $r->subs ?? []) }}"></div>
+          <div class="col-md-5"><label class="form-label">Nom</label><input aria-label="Nom" name="name" class="form-control form-control-sm" value="{{ $r->name }}" required></div>
+          <div class="col-md-5"><label class="form-label">Pilier</label><input aria-label="Pilier" name="pillar" class="form-control form-control-sm" value="{{ $r->pillar }}"></div>
+          <div class="col-md-2"><label class="form-label">Ordre</label><input aria-label="Ordre" name="position" type="number" min="0" class="form-control form-control-sm" value="{{ $r->position }}"></div>
+          <div class="col-12"><label class="form-label">Promesse</label><input aria-label="Promesse" name="promise" class="form-control form-control-sm" value="{{ $r->promise }}"></div>
+          <div class="col-12"><label class="form-label">Objectif (description SEO)</label><textarea aria-label="Objectif (description SEO)" name="description" rows="2" class="form-control form-control-sm">{{ $r->description }}</textarea></div>
+          <div class="col-12"><label class="form-label">Sous-rubriques (séparées par des virgules)</label><input aria-label="Sous-rubriques (séparées par des virgules)" name="subs" class="form-control form-control-sm" value="{{ implode(', ', $r->subs ?? []) }}"></div>
           <div class="col-12 d-flex gap-2"><button class="btn btn-ink btn-sm" type="submit">Enregistrer</button><a class="btn btn-ghost btn-sm" href="{{ route('rubrique', $r) }}" target="_blank">Voir</a>
             <button class="mini-btn danger" type="submit" form="dr-{{ $r->id }}" @disabled($r->articles_count) title="{{ $r->articles_count ? 'Videz la rubrique avant de la supprimer' : '' }}" data-confirm="Supprimer la rubrique {{ $r->name }} ?">Supprimer</button></div>
         </form>

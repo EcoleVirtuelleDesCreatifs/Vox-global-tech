@@ -21,7 +21,7 @@
     <div class="col-12 d-flex gap-2"><button class="btn btn-red" type="submit">Ajouter</button><button class="btn btn-ghost" type="button" data-toggle="new-pub">Annuler</button></div>
   </form></div>
 
-<div class="panel p-0"><div class="table-wrap"><table class="tbl">
+<div class="panel p-0"><div class="table-wrap" tabindex="0"><table class="tbl">
   <thead><tr><th>Couverture</th><th>Titre</th><th>Type</th><th>Parution</th><th class="num">Pages</th><th>Fichier</th><th class="num">Téléch.</th><th class="num">Prix (FCFA)</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   @forelse ($pubs as $p)

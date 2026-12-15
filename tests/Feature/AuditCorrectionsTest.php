@@ -84,4 +84,28 @@ class AuditCorrectionsTest extends TestCase
         Publication::query()->delete();
         $this->get('/sitemap.xml')->assertOk()->assertDontSee('publications.xml');
     }
+
+    public function test_unreachable_smtp_never_crashes_user_management(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+        $this->actingAs($this->admin())->post(route('admin.users.invite'), ['name' => 'Test Invité', 'email' => 'invite@exemple.test', 'role' => 'Journaliste', 'author' => '1'])
+            ->assertRedirect()->assertSessionHas('err');
+        $u = User::where('email', 'invite@exemple.test')->firstOrFail();
+        $this->put(route('admin.users.update', $u), ['resend' => 1])->assertRedirect()->assertSessionHas('err');
+        auth()->logout();
+        $this->post(route('admin.password.email'), ['email' => $u->email])->assertRedirect()->assertSessionHas('ok');
+    }
+
+    public function test_author_profile_can_be_detached_and_other_fields_are_kept(): void
+    {
+        $u = User::whereNotNull('author_id')->where('role', '!=', 'Administrateur')->firstOrFail();
+        $role = $u->role;
+        $this->actingAs($this->admin())->put(route('admin.users.update', $u), ['author_id' => ''])->assertSessionHas('ok');
+        $this->assertNull($u->fresh()->author_id);
+        $this->assertSame($role, $u->fresh()->role);
+        $this->put(route('admin.users.update', $u), ['active' => 0])->assertSessionHas('ok');
+        $this->assertFalse($u->fresh()->active);
+        $this->delete(route('admin.users.destroy', $u))->assertSessionHas('ok');
+        $this->assertNull(User::find($u->id));
+    }
 }
