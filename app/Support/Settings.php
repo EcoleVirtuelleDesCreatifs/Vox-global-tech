@@ -42,6 +42,16 @@ class Settings
         'desk_mail' => true,
         'desk_count' => 8,           // sujets proposés par jour
         'desk_budget' => 30,         // plafond mensuel de dépense IA, en dollars
+        'desk_key' => '',            // clé API, chiffrée avec la clé de l'application
+        'desk_model' => 'claude-sonnet-5-5',
+        'desk_hour' => 7,            // heure de préparation des sujets
+        'desk_week' => ['Startups et financements', 'Innovation africaine', 'Portrait d’un talent', 'Décryptage d’une actualité mondiale vue d’Afrique', 'Formations, métiers et opportunités', 'Le meilleur de la semaine', 'Le meilleur de la semaine'],
+        'desk_words' => 600,
+        'desk_searches' => 3,        // recherches web par article
+        'desk_slots' => '09:00, 13:00, 18:00',
+        'desk_author' => null,       // signature des brouillons (rédaction par défaut)
+        'desk_style' => "- Une information claire dès la première phrase, puis des phrases courtes et concrètes.\n- Des chiffres toujours attribués à leur source.\n- Un passage qui explique ce que l’information change pour l’Afrique, quand les faits le permettent.\n- Un ton sobre et humain : pas de superlatifs, pas de formules creuses, pas de promesses.\n- Les mots techniques sont expliqués en quelques mots.\n- Des intertitres informatifs tous les deux ou trois paragraphes.",
+        'desk_learned' => '',        // règles tirées des corrections de la rédaction
     ];
 
     protected ?array $cache = null;

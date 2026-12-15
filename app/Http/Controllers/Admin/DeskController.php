@@ -5,22 +5,26 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\AiUsage;
+use App\Models\Author;
 use App\Models\NewsItem;
 use App\Models\NewsSource;
 use App\Models\NewsTopic;
 use App\Services\Desk\Claude;
 use App\Services\Desk\FeedReader;
 use App\Services\Desk\NewsDesk;
+use App\Services\Desk\Writer;
 use App\Support\Settings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
 /** Desk VOX : sujets du jour, sujets retenus, sources et réglages. */
 class DeskController extends Controller
 {
-    public const TABS = ['sujets' => 'Sujets du jour', 'retenus' => 'Retenus', 'sources' => 'Sources', 'reglages' => 'Réglages'];
+    public const TABS = ['sujets' => 'Sujets du jour', 'retenus' => 'Brouillons', 'sources' => 'Sources', 'reglages' => 'Réglages'];
 
     public function index(Request $r, NewsDesk $desk, Claude $claude)
     {
@@ -28,36 +32,57 @@ class DeskController extends Controller
         $tab = array_key_exists((string) $r->query('onglet'), $tabs) ? $r->query('onglet') : 'sujets';
 
         return view('admin.desk', [
-            'tab' => $tab, 'tabs' => $tabs, 'ready' => $claude->ready(), 'state' => Cache::get('vox.desk.state'), 'running' => Cache::has('vox.desk.run'),
-            'topics' => $desk->today(), 'theme' => NewsDesk::WEEK[now()->isoWeekday()],
-            'kept' => NewsTopic::with(['rubrique', 'article'])->where('status', 'retenu')->latest('updated_at')->limit(60)->get(),
+            'tab' => $tab, 'tabs' => $tabs, 'ready' => $claude->ready(), 'state' => Cache::get('vox.desk.state'), 'running' => Cache::has('vox.desk.run'), 'cron' => $this->cron(),
+            'topics' => $desk->today(), 'theme' => NewsDesk::theme(),
+            'kept' => NewsTopic::with(['rubrique', 'article'])->where('status', 'retenu')->orderByRaw('reviewed_at is not null')->latest('updated_at')->limit(60)->get(),
             'sources' => NewsSource::withCount(['items' => fn ($q) => $q->where('published_at', '>=', now()->subDay())])->orderBy('zone')->orderBy('name')->get(),
             'read' => NewsItem::where('created_at', '>=', now()->subDay())->count(), 'cost' => AiUsage::monthCost(),
+            'authors' => $tab === 'reglages' ? Author::orderBy('name')->get() : collect(), 'keyHint' => $tab === 'reglages' && ($k = Claude::key()) ? '…'.substr($k, -4) : null,
+            'learnable' => NewsTopic::whereNotNull('final_text')->whereColumn('final_text', '!=', 'draft_text')->count(),
         ]);
     }
 
-    public function refresh(NewsDesk $desk, FeedReader $feeds)
+    /** Lance la veille : par le cron dans la minute, sinon juste après l'affichage de la page. */
+    public function refresh()
+    {
+        Cache::put('vox.desk.run', 1, now()->addMinutes(6));
+        $this->background('vox:sujets');
+
+        return redirect()->route('admin.desk');
+    }
+
+    private function cron(): bool
     {
         $hb = Cache::get('vox.scheduler.heartbeat');
-        if ($hb && now()->diffInMinutes($hb, true) < 4) {
-            Cache::put('vox.desk.run', 1, now()->addMinutes(10)); // pris en charge par le cron dans la minute
 
-            return redirect()->route('admin.desk');
-        }
-        $lock = Cache::lock('vox.desk', 300);
-        if (! $lock->get()) {
-            return redirect()->route('admin.desk')->with('err', 'Une préparation est déjà en cours.');
-        }
-        try {
-            @set_time_limit(240);
-            ignore_user_abort(true);
-            $feeds->collect();
-            $n = $desk->propose()->count();
-        } finally {
-            $lock->release();
-        }
+        return $hb && now()->diffInMinutes($hb, true) < 4;
+    }
 
-        return redirect()->route('admin.desk')->with($n ? 'ok' : 'err', $n ? $n.' sujets proposés.' : 'Aucun sujet trouvé : vérifiez l’onglet Sources.');
+    private function background(string $command): void
+    {
+        if (! $this->cron()) {
+            dispatch(function () use ($command) {
+                @set_time_limit(0);
+                ignore_user_abort(true);
+                Artisan::call($command);
+            })->afterResponse();
+        }
+    }
+
+    public function draft(NewsTopic $topic, Claude $claude)
+    {
+        if (! $claude->ready()) {
+            return back()->with('err', 'Ajoutez d’abord votre clé API dans l’onglet Réglages.');
+        }
+        if ($topic->inProgress() || ($topic->draft_state === 'pret' && $topic->article_id)) {
+            return back()->with('err', 'Ce brouillon est déjà prêt ou en préparation.');
+        }
+        Writer::queue($topic);
+        $topic->update(['chosen_by' => auth()->id()]);
+        ActivityLog::record('a demandé un brouillon sur « '.$topic->title.' »');
+        $this->background('vox:rediger');
+
+        return redirect()->route('admin.desk', ['onglet' => 'retenus'])->with('ok', 'Rédaction lancée. Comptez quelques minutes.');
     }
 
     public function status(Request $r, NewsTopic $topic)
@@ -103,12 +128,70 @@ class DeskController extends Controller
         return back()->with('ok', 'Source supprimée.');
     }
 
-    public function settings(Request $r, Settings $settings)
+    public function settings(Request $r, Settings $settings, Claude $claude)
     {
-        $d = $r->validate(['desk_budget' => 'required|integer|min:1|max:500', 'desk_count' => 'required|integer|min:3|max:15'], [], ['desk_budget' => 'plafond mensuel', 'desk_count' => 'nombre de sujets']);
-        $settings->set(['desk_budget' => (int) $d['desk_budget'], 'desk_count' => (int) $d['desk_count'], 'desk_on' => $r->boolean('desk_on'), 'desk_mail' => $r->boolean('desk_mail')]);
+        $d = $r->validate([
+            'desk_key' => ['nullable', 'string', 'max:300', 'regex:/^[\x21-\x7E]+$/'],
+            'desk_model' => ['required', Rule::in(array_keys(Claude::MODELS))],
+            'desk_budget' => 'required|integer|min:1|max:500', 'desk_count' => 'required|integer|min:3|max:15', 'desk_hour' => 'required|integer|min:0|max:23',
+            'desk_words' => 'required|integer|in:400,600,900,1200', 'desk_searches' => 'required|integer|min:1|max:6',
+            'desk_slots' => ['required', 'string', 'max:120', 'regex:/^\s*([01]?\d|2[0-3]):[0-5]\d(\s*[,;]\s*([01]?\d|2[0-3]):[0-5]\d)*\s*$/'],
+            'desk_author' => 'nullable|exists:authors,id', 'desk_style' => 'required|string|max:4000', 'desk_learned' => 'nullable|string|max:4000',
+            'desk_week' => 'required|array|size:7', 'desk_week.*' => 'nullable|string|max:120',
+        ], ['desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.', 'desk_slots.regex' => 'Écrivez les créneaux ainsi : 09:00, 13:00, 18:00.', 'desk_style.required' => 'La ligne éditoriale est obligatoire.']);
+        $key = $d['desk_key'] ?? null;
+        unset($d['desk_key']);
+        foreach (['desk_budget', 'desk_count', 'desk_hour', 'desk_words', 'desk_searches'] as $k) {
+            $d[$k] = (int) $d[$k];
+        }
+        $d['desk_week'] = array_map(fn ($x) => trim((string) $x), array_values($d['desk_week']));
+        $d['desk_learned'] = (string) ($d['desk_learned'] ?? '');
+        $settings->set($d + ['desk_on' => $r->boolean('desk_on'), 'desk_mail' => $r->boolean('desk_mail')]);
         ActivityLog::record('a modifié les réglages du Desk VOX');
+        if ($key) {
+            $settings->set(['desk_key' => Crypt::encryptString($key)]);
+            ActivityLog::record('a enregistré une clé API pour le Desk VOX');
+            try {
+                $claude->test();
+            } catch (RuntimeException $e) {
+                return back()->with('err', 'Réglages enregistrés, mais la clé ne fonctionne pas. '.$e->getMessage());
+            }
+
+            return back()->with('ok', 'Réglages enregistrés. La clé API est acceptée.');
+        }
 
         return back()->with('ok', 'Réglages enregistrés.');
+    }
+
+    public function testKey(Claude $claude)
+    {
+        try {
+            $claude->test();
+        } catch (RuntimeException $e) {
+            return back()->with('err', $e->getMessage());
+        }
+
+        return back()->with('ok', 'La clé API est acceptée.');
+    }
+
+    public function forgetKey(Settings $settings)
+    {
+        $settings->set(['desk_key' => '']);
+        ActivityLog::record('a supprimé la clé API du Desk VOX');
+
+        return back()->with('ok', 'Clé supprimée du site. Pensez aussi à la désactiver sur platform.claude.com.');
+    }
+
+    public function learn(Writer $writer)
+    {
+        @set_time_limit(180);
+        try {
+            $n = $writer->learn();
+        } catch (RuntimeException $e) {
+            return back()->with('err', $e->getMessage());
+        }
+        ActivityLog::record('a actualisé le style appris du Desk VOX');
+
+        return back()->with('ok', $n.' règles tirées de vos corrections. Relisez-les ci-dessous.');
     }
 }

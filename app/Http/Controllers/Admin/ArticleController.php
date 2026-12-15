@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ArticleController extends Controller
 {
@@ -76,7 +77,7 @@ class ArticleController extends Controller
     protected function form(Article $a, ?NewsTopic $topic = null)
     {
         return view('admin.articles.form', [
-            'a' => $a, 'topic' => $topic, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
+            'a' => $a, 'topic' => $topic, 'desk' => $a->exists && $a->topic?->draft_state === 'pret' ? $a->topic : null, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
             'authors' => Author::orderBy('name')->get(), 'media' => Media::where('type', 'Image')->whereNotNull('path')->latest()->limit(60)->get(),
             'comments' => $a->exists ? $a->comments()->count() : 0,
         ]);
@@ -144,6 +145,10 @@ class ArticleController extends Controller
             if ($a->isLive()) abort(403, 'Vous ne pouvez pas modifier un article publié.');
         }
         $wasLive = $a->exists && $a->isLive();
+        $topic = $a->exists ? $a->topic : null;
+        if ($publish && $topic?->needsReview() && ! $r->boolean('desk_ok')) {
+            throw ValidationException::withMessages(['desk_ok' => 'Ce brouillon vient du Desk VOX : cochez la case de relecture, en haut de la page, avant de publier.']);
+        }
         $when = Carbon::parse($data['date'].' '.($data['time'] ?? '08:00'));
 
         $a->fill([
@@ -180,6 +185,9 @@ class ArticleController extends Controller
         $a->save();
         if ($a->wasRecentlyCreated && $r->filled('sujet') && $user->canDo('edit-others')) {
             NewsTopic::whereKey((int) $r->input('sujet'))->update(['article_id' => $a->id, 'status' => 'retenu']);
+        }
+        if ($publish && $topic?->needsReview()) {
+            $topic->update(['reviewed_by' => $user->id, 'reviewed_at' => now(), 'final_text' => $a->bodyToText()]);
         }
         SiteCache::flush();
 
@@ -220,6 +228,9 @@ class ArticleController extends Controller
     {
         $this->authorizeEdit($article);
         $live = $article->isLive();
+        if (! $live && $article->status !== 'programmé' && $article->topic?->needsReview()) {
+            return redirect()->route('admin.articles.edit', $article->id)->with('err', 'Ce brouillon vient du Desk VOX : relisez-le avant de le publier.');
+        }
         if ($article->status === 'programmé' && ! $live) {
             $article->update(['status' => 'brouillon']);
         } else {
@@ -238,7 +249,10 @@ class ArticleController extends Controller
         $user = $r->user();
         $need = ['publish' => 'publish', 'unpublish' => 'publish', 'delete' => 'edit-others', 'feature' => 'edit-others', 'unfeature' => 'edit-others'][$data['do']];
         abort_unless($user->canDo($need), 403);
-        $items = Article::whereIn('id', $data['ids'])->get();
+        $items = Article::with('topic')->whereIn('id', $data['ids'])->get();
+        if ($data['do'] === 'publish' && $items->contains(fn ($a) => $a->topic?->needsReview())) {
+            return back()->with('err', 'Aucun article publié : la sélection contient un brouillon du Desk VOX à relire. Ouvrez-le pour valider la relecture.');
+        }
         foreach ($items as $a) {
             match ($data['do']) {
                 'publish' => tap($a)->update(['status' => 'publié', 'published_at' => $a->published_at?->isFuture() ? now() : ($a->published_at ?? now())]),

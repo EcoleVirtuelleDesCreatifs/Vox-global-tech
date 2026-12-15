@@ -107,8 +107,8 @@ class Diagnostic
         if (Schema::hasTable('news_sources') && setting('desk_on')) {
             $bad = \App\Models\NewsSource::where('active', true)->whereNotNull('error')->pluck('name');
             $out[] = $this->c($bad->isEmpty() ? 'ok' : 'warn', 'Desk VOX · sources', $bad->isEmpty() ? 'Toutes les sources lues sont lisibles.' : 'À corriger : '.$bad->implode(', ').'.');
-            $key = filled(config('services.claude.key'));
-            $out[] = $this->c($key ? 'ok' : 'warn', 'Desk VOX · IA', $key ? 'Clé API enregistrée.' : 'Clé ANTHROPIC_API_KEY absente du fichier .env : les sujets sont classés sans IA.');
+            $key = app(\App\Services\Desk\Claude::class)->ready();
+            $out[] = $this->c($key ? 'ok' : 'warn', 'Desk VOX · IA', $key ? 'Clé API enregistrée.' : 'Aucune clé API : ajoutez-la dans Desk VOX › Réglages. Les sujets sont classés sans IA.');
         }
 
         return $out;

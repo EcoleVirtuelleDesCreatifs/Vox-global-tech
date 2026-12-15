@@ -351,3 +351,9 @@
     syncFormat(); syncSlot();
   }
 })();
+
+/* Desk VOX : actualise la page pendant une préparation */
+(function () {
+  var el = document.querySelector('[data-reload]');
+  if (el) setTimeout(function () { location.reload(); }, Number(el.getAttribute('data-reload')) * 1000);
+})();

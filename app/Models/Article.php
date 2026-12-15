@@ -44,6 +44,7 @@ class Article extends Model
     public function author(): BelongsTo { return $this->belongsTo(Author::class); }
     public function cover(): BelongsTo { return $this->belongsTo(Media::class, 'cover_id'); }
     public function comments(): HasMany { return $this->hasMany(Comment::class); }
+    public function topic(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(NewsTopic::class); }
     public function dossiers(): BelongsToMany { return $this->belongsToMany(Dossier::class); }
 
     /* ---------------- Portées ---------------- */

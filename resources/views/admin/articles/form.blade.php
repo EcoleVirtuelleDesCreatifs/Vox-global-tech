@@ -7,7 +7,7 @@
   $text = old('text', $a->bodyToText());
   $cover = $a->cover?->url();
   $tool = fn ($cmd, $label, $svg) => '<button type="button" class="ae-t" data-write-command="'.$cmd.'" title="'.e($label).'" aria-label="'.e($label).'"><svg viewBox="0 0 24 24" aria-hidden="true">'.$svg.'</svg></button>';
-  $inSettings = $errors->any() && ! $errors->hasAny(['title', 'chapo', 'text', 'cover_file']);
+  $inSettings = $errors->any() && ! $errors->hasAny(['title', 'chapo', 'text', 'cover_file', 'desk_ok']);
 @endphp
 <form class="ae" method="POST" action="{{ $a->exists ? route('admin.articles.update', $a->id) : route('admin.articles.store') }}" enctype="multipart/form-data" novalidate data-editor data-siteurl="{{ url('/article') }}">
   @csrf @if ($a->exists) @method('PUT') @endif
@@ -46,6 +46,14 @@
     </div>
   </div>
 
+  @if ($desk)@php($chk = collect($desk->checks['items'] ?? []))
+  <details class="dk-chk" @if ($desk->needsReview()) open @endif><summary><b>Contrôle du Desk VOX</b><span class="meta">@if ($desk->reviewed_at)relu le {{ $desk->reviewed_at->format('d/m/Y à H:i') }}@else{{ $chk->where('state', 'ko')->count() }} point(s) à vérifier, {{ $chk->where('state', 'one')->count() }} à confirmer, {{ $chk->where('state', 'ok')->count() }} confirmé(s)@endif</span></summary>
+    @if ($desk->weakSources())<p class="dk-err">Une seule source et aucune source officielle : confirmez l’information ailleurs avant de publier.</p>@endif
+    <ul>@foreach ($chk as $c)<li class="{{ $c['state'] }}"><span class="dk-st">{{ ['ok' => 'Confirmé', 'one' => 'Une source', 'ko' => 'À vérifier'][$c['state']] }}</span><div>{{ $c['text'] }}@if ($c['note'])<span class="meta d-block">{{ $c['note'] }}</span>@endif</div>@if ($c['url'])<a href="{{ $c['url'] }}" target="_blank" rel="noopener noreferrer">Source</a>@endif</li>@endforeach</ul>
+    @if (count($desk->notes['pages'] ?? []))<p class="meta mb-2">Pages trouvées : @foreach (collect($desk->notes['pages'])->take(12) as $p)<a href="{{ $p['url'] }}" target="_blank" rel="noopener noreferrer">{{ parse_url($p['url'], PHP_URL_HOST) }}</a>{{ $loop->last ? '' : ', ' }}@endforeach</p>@endif
+    @if ($desk->needsReview())<label class="dk-okbox"><input type="checkbox" class="form-check-input" name="desk_ok" value="1" @checked(old('desk_ok'))> <span>{{ $desk->weakSources() ? 'J’ai relu cet article et confirmé l’information auprès d’une autre source.' : 'J’ai relu cet article et vérifié les points signalés.' }}</span></label>
+    <p class="meta mb-0">Obligatoire pour publier. Pensez aussi à ajouter une image de couverture.</p>@endif
+  </details>@endif
   <div class="ae-page">
     <div class="ae-cover {{ $cover ? 'has' : '' }}" data-cover-box>
       <div class="cover-prev" data-cover-prev @if ($cover) style="background-image:url('{{ $cover }}')" @endif></div>

@@ -17,12 +17,13 @@ use RuntimeException;
 /** Desk VOX : transforme la veille en une courte liste de sujets à valider par la rédaction. */
 class NewsDesk
 {
-    /** Fil rouge de la semaine (1 = lundi). */
-    public const WEEK = [
-        1 => 'Startups et financements', 2 => 'Innovation africaine', 3 => 'Portrait d’un talent',
-        4 => 'Décryptage d’une actualité mondiale vue d’Afrique', 5 => 'Formations, métiers et opportunités',
-        6 => 'Le meilleur de la semaine', 7 => 'Le meilleur de la semaine',
-    ];
+    public const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+    /** Fil rouge du jour, réglé dans l'admin. */
+    public static function theme(): string
+    {
+        return (string) (setting('desk_week')[now()->isoWeekday() - 1] ?? '');
+    }
 
     public function __construct(private Claude $claude) {}
 
@@ -85,7 +86,7 @@ class NewsDesk
             ."- Écarte la publicité, les promotions, les rumeurs, les doublons et les sujets déjà traités.\n"
             ."- Priorité à l’utilité pour un lecteur africain, puis à la nouveauté, puis à la solidité des sources. Au moins la moitié des sujets concernent l’Afrique si la matière le permet.\n"
             .'- Écris en français clair et sobre : titres informatifs de moins de 90 caractères, sans formule accrocheuse.';
-        $prompt = 'Date : '.now()->locale('fr')->isoFormat('dddd D MMMM YYYY').".\nFil rouge du jour : ".self::WEEK[now()->isoWeekday()]." (au moins un sujet dans cet esprit si possible).\n\n"
+        $prompt = 'Date : '.now()->locale('fr')->isoFormat('dddd D MMMM YYYY').".\n".(self::theme() ? 'Fil rouge du jour : '.self::theme()." (au moins un sujet dans cet esprit si possible).\n" : '')."\n"
             ."Rubriques :\n".$rubs->map(fn ($r) => "- {$r->slug} : {$r->name}. {$r->promise}")->implode("\n")
             ."\n\nDéjà traités ou écartés :\n".$recent->map(fn ($t) => '- '.$t)->implode("\n")
             ."\n\nTitres repérés (JSON) :\n".json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
@@ -159,7 +160,7 @@ class NewsDesk
             return false;
         }
         $safe = fn (?string $s) => e(preg_replace('/[\[\]()*_`#<>|\\\\]/u', ' ', (string) $s));
-        $lines = ['Bonjour, voici les sujets repérés pour vous ce matin. Fil rouge du jour : **'.self::WEEK[now()->isoWeekday()].'**.'];
+        $lines = ['Bonjour, voici les sujets repérés pour vous ce matin.'.(self::theme() ? ' Fil rouge du jour : **'.$safe(self::theme()).'**.' : '')];
         foreach ($topics->values() as $i => $t) {
             $lines[] = '**'.($i + 1).'. '.$safe($t->title).'**  '."\n".($t->rubrique ? $safe($t->rubrique->name).' · ' : '').$t->mediaCount().' source(s) : '.$safe(implode(', ', array_unique(array_column($t->sources, 'name')))).($t->angle ? "  \n".$safe($t->angle) : '');
         }

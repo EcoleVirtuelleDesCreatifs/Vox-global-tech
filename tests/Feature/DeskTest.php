@@ -115,14 +115,115 @@ class DeskTest extends TestCase
         $this->get('/admin/desk')->assertRedirect();
         $this->actingAs($this->userWithRole('Contributeur'))->get('/admin/desk')->assertRedirect()->assertDontSee('Titres lus');
         $this->actingAs($this->userWithRole('Rédacteur en chef'));
-        foreach (['', '?onglet=sources', '?onglet=reglages'] as $q) $this->get('/admin/desk'.$q)->assertOk()->assertDontSee('Plafond IA par mois');
+        foreach (['', '?onglet=sources', '?onglet=reglages'] as $q) $this->get('/admin/desk'.$q)->assertOk()->assertDontSee('Plafond de dépense par mois');
         $this->put('/admin/desk/reglages', ['desk_budget' => 400, 'desk_count' => 5]);
         $this->assertSame(30, setting('desk_budget'));
         Http::fake(['ok.test/*' => Http::response($this->rss(['Titre'], 'ok.test')), '*' => Http::response('<html></html>')]);
         $this->post('/admin/desk/sources', ['name' => 'Bon', 'url' => 'https://ok.test/feed', 'zone' => 'Monde'])->assertSessionHas('ok');
         foreach (['https://vide.test/', 'http://169.254.169.254/', 'http://localhost/'] as $u) $this->post('/admin/desk/sources', ['name' => 'X', 'url' => $u, 'zone' => 'Monde'])->assertSessionHas('err');
-        $this->actingAs($this->admin())->put('/admin/desk/reglages', ['desk_budget' => 20, 'desk_count' => 5, 'desk_on' => 1])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->put('/admin/desk/reglages', $this->form(['desk_budget' => 20, 'desk_count' => 5, 'desk_on' => 1]))->assertSessionHas('ok');
         $this->assertSame([20, 5, true, false], [setting('desk_budget'), setting('desk_count'), setting('desk_on'), setting('desk_mail')]);
         $this->get('/admin/diagnostic')->assertOk()->assertSee('Desk VOX');
+    }
+
+    private function form(array $x = []): array
+    {
+        return $x + ['desk_model' => 'claude-sonnet-5-5', 'desk_budget' => 30, 'desk_count' => 8, 'desk_hour' => 6, 'desk_words' => 600, 'desk_searches' => 3, 'desk_slots' => '9:00, 18:00',
+            'desk_style' => 'Sobre.', 'desk_learned' => '', 'desk_week' => array_fill(0, 7, 'Thème')];
+    }
+
+    public function test_api_key_is_managed_in_the_admin_and_never_shown(): void
+    {
+        config(['services.claude.key' => null]);
+        $key = 'cle-secrete-1234WXYZ';
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push(['id' => 'x'])->push(['error' => ['message' => 'invalid']], 401)]);
+        $this->actingAs($this->admin());
+        $this->put('/admin/desk/reglages', $this->form(['desk_key' => $key, 'desk_mail' => 1]))->assertSessionHas('ok', 'Réglages enregistrés. La clé API est acceptée.');
+        $this->assertStringNotContainsString('WXYZ', json_encode(\App\Models\Setting::pluck('value', 'key')));
+        $this->assertSame($key, \App\Services\Desk\Claude::key());
+        Http::assertSent(fn ($r) => $r->hasHeader('x-api-key', $key));
+        $this->get('/admin/desk?onglet=reglages')->assertOk()->assertSee('…WXYZ')->assertDontSee($key);
+        $this->put('/admin/desk/reglages', $this->form())->assertSessionHas('ok');
+        $this->assertSame($key, \App\Services\Desk\Claude::key());
+        $this->post('/admin/desk/cle')->assertSessionHas('err', 'La clé API Claude est refusée.');
+        $this->put('/admin/desk/reglages', $this->form(['desk_key' => 'autre-cle', 'desk_slots' => 'matin']))->assertSessionHasErrors('desk_slots');
+        $this->assertNull(session()->getOldInput('desk_key'));
+        $this->delete('/admin/desk/cle')->assertSessionHas('ok');
+        $this->assertNull(\App\Services\Desk\Claude::key());
+        $this->actingAs($this->userWithRole('Rédacteur en chef'))->delete('/admin/desk/cle')->assertForbidden();
+    }
+
+    public function test_ai_draft_is_researched_checked_and_must_be_reviewed(): void
+    {
+        config(['services.claude.key' => 'cle-de-test']);
+        Mail::fake();
+        $this->setSetting(['desk_slots' => '09:00, 13:00']);
+        $rub = Rubrique::where('slug', 'startups')->sole();
+        $t = NewsTopic::create(['day' => today(), 'title' => 'NALA rachète Mon Remit', 'rubrique_id' => $rub->id, 'sources' => [['name' => 'A', 'title' => 'T', 'url' => 'https://a.test/1']]]);
+        $inside = Article::published()->latestFirst()->first()->url();
+        $copied = 'the company said it will expand across ten new european markets next year';
+        $use = ['input_tokens' => 20000, 'output_tokens' => 1000, 'server_tool_use' => ['web_search_requests' => 2]];
+        $page = fn ($u, $x) => ['type' => 'web_fetch_tool_result', 'tool_use_id' => 's', 'content' => ['type' => 'web_fetch_result', 'url' => $u, 'content' => ['type' => 'document', 'title' => 'P', 'source' => ['type' => 'text', 'data' => $x]]]];
+        $json = fn ($d) => ['stop_reason' => 'end_turn', 'usage' => $use, 'content' => [['type' => 'text', 'text' => json_encode($d)]]];
+        $body = "NALA rachète Mon Remit, selon [A](https://a.test/1). L’opération porte sur 2,5 millions de dollars.\n## Ce que cela change\nLe groupe vise 47 pays. Voir [notre article]($inside) et [ce site](https://pirate.test/x). <script>alert(1)</script> $copied.\n\n".str_repeat('Une phrase sobre et utile pour nos lecteurs. ', 10);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push(['stop_reason' => 'pause_turn', 'usage' => $use, 'content' => [['type' => 'server_tool_use', 'id' => 's', 'name' => 'web_search', 'input' => (object) []], $page('https://a.test/1', 'NALA paid 2.5 million. '.$copied)]])
+            ->push(['stop_reason' => 'end_turn', 'usage' => $use, 'content' => [$page('https://b.test/2', 'Confirmed.'), ['type' => 'text', 'text' => 'Faits : rachat pour 2,5 millions.']]])
+            ->push($json(['titre' => 'NALA s’offre Mon Remit', 'chapeau' => 'Le groupe se renforce.', 'texte' => $body, 'titre_google' => str_repeat('Titre google ', 9), 'description_google' => 'Desc', 'mots_cles' => ['Fintech', 'NALA'], 'rubrique' => 'startups', 'sous_rubrique' => 'n’existe pas', 'thematique' => 'fintech', 'region' => 'Afrique', 'pays' => 'Tanzanie',
+                'sources' => [['nom' => 'A', 'url' => 'https://a.test/1', 'officielle' => false], ['nom' => 'Inventée', 'url' => 'https://faux.test/9', 'officielle' => true]]]))
+            ->push($json(['verifications' => [['affirmation' => 'Rachat', 'statut' => 'confirmé', 'url' => 'https://a.test/1', 'remarque' => ''], ['affirmation' => 'Pays', 'statut' => 'non confirmé', 'url' => 'https://faux.test/9', 'remarque' => 'Absent']]]))]);
+
+        $this->actingAs($admin = $this->admin());
+        $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect();
+        $t->refresh();
+        $this->assertSame(['pret', null], [$t->draft_state, $t->draft_error]);
+        $a = $t->article;
+        $this->assertSame(['brouillon', $rub->id, null, ['A, https://a.test/1']], [$a->status, $a->rubrique_id, $a->sub, $a->sources]);
+        $this->assertContains($a->published_at->format('H:i'), ['09:00', '13:00']);
+        $text = $a->bodyToText();
+        $this->assertStringContainsString("## Ce que cela change\n\n", $text);
+        $this->assertStringContainsString('[notre article]('.$inside.')', $text);
+        $this->assertStringNotContainsString('pirate', $text);
+        $this->assertStringNotContainsString('<script', $text);
+        $this->assertLessThanOrEqual(70, mb_strlen($a->seo_title));
+        $this->assertTrue($t->weakSources());
+        $ko = collect($t->checks['items'])->where('state', 'ko')->pluck('text')->implode(' | ');
+        $this->assertStringContainsString('47', $ko);
+        $this->assertStringNotContainsString('2,5', $ko);
+        $this->assertStringContainsString('the company said it', $ko);
+        $this->assertSame('', $t->notes['pages'][0]['text']);
+        $this->assertNull(collect($t->checks['items'])->firstWhere('text', 'Pays')['url']);
+        $this->assertEqualsWithDelta(4 * (.05 + .02), AiUsage::monthCost(), .0001);
+        Http::assertSent(fn ($r) => count($r['messages'] ?? []) === 2 && str_contains($r->body(), '"input":{}'));
+        Mail::assertSent(VoxMail::class);
+
+        $this->get('/admin/desk?onglet=retenus')->assertOk()->assertSee('À relire');
+        $this->get('/admin/articles/'.$a->id)->assertOk()->assertSee('Contrôle du Desk VOX')->assertSee('Une seule source et aucune source officielle');
+        // Aucune voie ne publie sans relecture
+        $this->post('/admin/articles/'.$a->id.'/statut')->assertSessionHas('err');
+        $this->post('/admin/articles-groupes', ['ids' => [$a->id], 'do' => 'publish'])->assertSessionHas('err');
+        $put = ['title' => $a->title, 'chapo' => $a->chapo, 'text' => 'Version corrigée. '.$text, 'type' => 'article', 'rubrique_id' => $rub->id, 'date' => $a->published_at->toDateString(), 'time' => $a->published_at->format('H:i'), 'action' => 'publish'];
+        $this->put('/admin/articles/'.$a->id, $put)->assertSessionHasErrors('desk_ok');
+        $this->assertSame('brouillon', $a->fresh()->status);
+        $this->put('/admin/articles/'.$a->id, $put + ['desk_ok' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('programmé', $a->fresh()->status);
+        $this->assertSame($admin->id, $t->fresh()->reviewed_by);
+        $this->assertStringStartsWith('Version corrigée', $t->fresh()->final_text);
+    }
+
+    public function test_failed_draft_can_be_retried_and_style_is_learned(): void
+    {
+        config(['services.claude.key' => 'cle-de-test']);
+        $this->actingAs($this->admin());
+        $t = NewsTopic::create(['day' => today(), 'title' => 'Sujet', 'sources' => [['name' => 'A', 'title' => 'T', 'url' => 'https://a.test/1']]]);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push(['error' => ['message' => 'Your credit balance is too low']], 400)
+            ->push(['stop_reason' => 'end_turn', 'usage' => [], 'content' => [['type' => 'text', 'text' => json_encode(['regles' => ['- Titres courts', 'Pas de jargon']])]]])]);
+        $this->post('/admin/desk/sujets/'.$t->id.'/rediger');
+        $this->assertSame(['echec', 'Le crédit de votre compte Claude est épuisé.'], [$t->fresh()->draft_state, $t->fresh()->draft_error]);
+        $this->get('/admin/desk?onglet=retenus')->assertSee('Réessayer')->assertSee('crédit');
+        $this->post('/admin/desk/style')->assertSessionHas('err');
+        foreach ([1, 2] as $i) NewsTopic::create(['day' => today(), 'title' => "S$i", 'sources' => [], 'draft_text' => 'Avant', 'final_text' => 'Après', 'reviewed_at' => now()]);
+        $this->post('/admin/desk/style')->assertSessionHas('ok');
+        $this->assertSame("- Titres courts\n- Pas de jargon", setting('desk_learned'));
     }
 }

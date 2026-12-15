@@ -155,10 +155,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/', 'index')->name('desk');
             Route::post('/actualiser', 'refresh')->middleware('throttle:6,10')->name('desk.refresh');
             Route::post('/sujets/{topic}', 'status')->name('desk.status');
+            Route::post('/sujets/{topic}/rediger', 'draft')->middleware('throttle:20,10')->name('desk.draft');
             Route::post('/sources', 'storeSource')->middleware('throttle:20,1')->name('desk.source.store');
             Route::post('/sources/{source}/etat', 'toggleSource')->name('desk.source.toggle');
             Route::delete('/sources/{source}', 'destroySource')->name('desk.source.destroy');
             Route::put('/reglages', 'settings')->middleware('can:settings')->name('desk.settings');
+            Route::post('/cle', 'testKey')->middleware(['can:settings', 'throttle:10,1'])->name('desk.key.test');
+            Route::delete('/cle', 'forgetKey')->middleware('can:settings')->name('desk.key.forget');
+            Route::post('/style', 'learn')->middleware(['can:settings', 'throttle:4,10'])->name('desk.learn');
         });
 
         Route::middleware('can:library')->controller(Admin\LibraryController::class)->group(function () {
