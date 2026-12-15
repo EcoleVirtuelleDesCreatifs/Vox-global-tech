@@ -40,11 +40,11 @@ class Settings
         'weekly_report' => true,
         'desk_on' => true,           // Desk VOX : veille et sujets du matin
         'desk_mail' => true,
-        'desk_count' => 8,           // sujets proposés par jour
+        'desk_count' => 8,           // sujets proposés par édition
         'desk_budget' => 30,         // plafond mensuel de dépense IA, en dollars
         'desk_key' => '',            // clé API, chiffrée avec la clé de l'application
         'desk_model' => 'claude-sonnet-5-5',
-        'desk_hour' => 7,            // heure de préparation des sujets
+        'desk_hours' => [7, 12, 17], // heures des éditions de la veille
         'desk_week' => ['Startups et financements', 'Innovation africaine', 'Portrait d’un talent', 'Décryptage d’une actualité mondiale vue d’Afrique', 'Formations, métiers et opportunités', 'Le meilleur de la semaine', 'Le meilleur de la semaine'],
         'desk_words' => 600,
         'desk_searches' => 3,        // recherches web par article

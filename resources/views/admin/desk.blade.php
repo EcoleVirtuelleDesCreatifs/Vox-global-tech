@@ -4,6 +4,8 @@
 @if (($running && $tab === 'sujets') || ($tab === 'retenus' && $kept->contains(fn ($t) => $t->inProgress())))<span data-reload="15" hidden></span>@endif
 <div class="adm-head"><div><h1>Desk VOX</h1><p class="muted mb-0">L’actualité repérée pour vous. Rien n’est publié sans votre validation.</p></div>
   <form method="POST" action="{{ route('admin.desk.refresh') }}">@csrf<button class="btn btn-red" type="submit" @disabled($running)>{{ $running ? 'Préparation en cours…' : 'Actualiser les sujets' }}</button></form></div>
+@php($next = collect(\App\Services\Desk\NewsDesk::hours())->first(fn ($h) => $h > now()->hour))
+@if (setting('desk_on'))<p class="meta mb-3">Éditions à {{ collect(\App\Services\Desk\NewsDesk::hours())->map(fn ($h) => $h.' h')->join(', ', ' et ') }}. Prochaine : {{ $next ? $next.' h' : 'demain à '.\App\Services\Desk\NewsDesk::hours()[0].' h' }}.</p>@endif
 
 <div class="kpis dk-kpis">
   <div class="kpi"><span>Titres lus en 24 h</span><strong>{{ nf($read) }}</strong></div>
@@ -19,11 +21,13 @@
 @switch($tab)
 @case('sujets')
   @if ($running)<div class="dk-note" role="status">La veille est en cours. La page s’actualise toute seule, comptez une à trois minutes.</div>
-  @elseif (! $ready)<div class="dk-note"><b>Mode simple.</b> Les sujets sont classés automatiquement, dans leur langue d’origine et sans angle conseillé. @can('settings')<a href="{{ route('admin.desk', ['onglet' => 'reglages']) }}">Ajoutez votre clé API</a> pour activer l’IA.@else Un administrateur peut activer l’IA dans les réglages.@endcan</div>
+  @elseif (! $ready)<div class="dk-note"><b>Mode simple.</b> Seuls les sujets déjà en français sont affichés, sans angle conseillé.@if (! empty($state['hidden'])) <b>{{ $state['hidden'] }} titres en anglais attendent l’IA</b> pour être traduits.@endif @can('settings')<a href="{{ route('admin.desk', ['onglet' => 'reglages']) }}">Ajoutez votre clé API</a> pour activer l’IA.@else Un administrateur peut activer l’IA dans les réglages.@endcan</div>
   @elseif (! empty($state['note']) && $state['note'] !== 'sans-cle')<div class="dk-note warn"><b>IA indisponible.</b> {{ $state['note'] }} Les sujets ci-dessous viennent du classement simple.</div>@endif
   <p class="meta mb-3">@if ($theme)Fil rouge du jour : <b>{{ $theme }}</b>. @endif @if (! empty($state['at']))Liste préparée {{ \Illuminate\Support\Carbon::parse($state['at'])->locale('fr')->diffForHumans() }}.@endif</p>
   <div class="inbox">
+  @php($ed = false)
   @forelse ($topics as $t)
+    @if ($ed !== $t->edition)@php($ed = $t->edition)<h2 class="dk-ed">{{ $ed === null ? 'Sujets du jour' : 'Édition de '.$ed.' h' }}</h2>@endif
     <article class="panel dk">
       <div class="dk-top"><span class="dk-score" title="Intérêt pour vos lecteurs">{{ $t->score }}<small>/10</small></span>
         <div><p class="meta mb-1">{{ $t->rubrique?->name ?? 'Rubrique à choisir' }} · <span class="{{ $t->mediaCount() > 1 ? 'dk-ok' : 'dk-one' }}">{{ $t->mediaCount() > 1 ? $t->mediaCount().' sources' : 'Une seule source, à confirmer' }}</span></p><h2>{{ $t->title }}</h2>@if (\App\Support\Language::isEnglish($t->title))<p class="meta mb-0 mt-1">{{ $ready ? 'Titre d’origine en anglais : « Actualiser les sujets » le propose en français.' : 'Titre d’origine en anglais. L’IA le traduit dès que la clé API est enregistrée.' }}</p>@endif</div></div>
@@ -59,7 +63,7 @@
 @case('sources')
   <div class="panel tx">
   @foreach ($sources as $s)
-    <div class="tx-row"><div><b>{{ $s->name }}</b><span class="meta d-block dk-url">{{ $s->zone }} · {{ parse_url($s->url, PHP_URL_HOST) }}@if ($s->error) · <span class="dk-err">{{ $s->error }}</span>@endif</span></div>
+    <div class="tx-row"><div><b>{{ $s->name }}</b><span class="meta d-block dk-url">{{ $s->zone }} · {{ $s->html ? 'page du site' : 'flux' }} · {{ parse_url($s->url, PHP_URL_HOST) }}@if ($s->error) · <span class="dk-err">{{ $s->error }}</span>@endif</span></div>
       @php($st = ! $s->active ? ['draft', 'En pause'] : ($s->error ? ['sched', 'À corriger'] : ($s->last_ok_at ? ['ok', $s->items_count.' en 24 h'] : ['draft', 'Pas encore lue'])))
       <span class="status {{ $st[0] }}">{{ $st[1] }}</span>
       <form method="POST" action="{{ route('admin.desk.source.toggle', $s) }}" class="inline-form">@csrf<button class="mini-btn" type="submit" aria-label="{{ $s->active ? 'Mettre en pause' : 'Activer' }} {{ $s->name }}">{{ $s->active ? 'Pause' : 'Activer' }}</button></form>
@@ -74,7 +78,7 @@
     <p class="note mt-2 mb-0">L’adresse est testée avant l’ajout. Seuls le titre, le lien et un court résumé sont conservés.</p></form>
   @break
 @case('reglages')
-  @unless ($cron)<div class="dk-note warn"><b>Tâche automatique inactive.</b> Sans elle, la veille et l’e-mail du matin ne partent pas seuls ; les boutons fonctionnent quand même. À ajouter une seule fois dans les tâches planifiées (cron) de votre hébergeur, chaque minute : <code>php {{ base_path('artisan') }} schedule:run</code></div>@endunless
+  @unless ($cron)<div class="dk-note warn"><b>Tâche automatique inactive.</b> Sans elle, les trois éditions et leurs e-mails ne partent pas seuls ; les boutons fonctionnent quand même. À ajouter une seule fois dans les tâches planifiées (cron) de votre hébergeur, chaque minute : <code>php {{ base_path('artisan') }} schedule:run</code></div>@endunless
   <form method="POST" action="{{ route('admin.desk.settings') }}" autocomplete="off" class="dk-set">@csrf @method('PUT')
     <section class="panel"><h2>Connexion à l’IA</h2>
       <div class="row g-3"><div class="col-md-6"><label class="form-label" for="dk-k">Clé API Claude</label><input id="dk-k" name="desk_key" type="password" class="form-control" autocomplete="new-password" spellcheck="false" maxlength="300" placeholder="{{ $keyHint ? 'Enregistrée, se termine par '.$keyHint : 'Collez votre clé ici' }}">
@@ -82,11 +86,11 @@
           @if ($keyHint)<p class="d-flex gap-2 mt-2 mb-0"><button class="mini-btn" type="submit" form="dk-test">Tester la clé</button>@if (filled(setting('desk_key')))<button class="mini-btn danger" type="submit" form="dk-del" data-confirm="Supprimer la clé API ?" data-confirm-text="L’IA s’arrête, le classement simple prend le relais.">Supprimer la clé</button>@endif</p>@endif</div>
         <div class="col-md-6"><label class="form-label" for="dk-m">Modèle</label><select id="dk-m" name="desk_model" class="form-select">@foreach (\App\Services\Desk\Claude::MODELS as $k => $l)<option value="{{ $k }}" @selected(old('desk_model', \App\Services\Desk\Claude::model()) === $k)>{{ $l }}</option>@endforeach</select></div>
         <div class="col-md-6"><label class="form-label" for="dk-b">Plafond de dépense par mois, en dollars</label><input id="dk-b" name="desk_budget" type="number" min="1" max="500" class="form-control" value="{{ old('desk_budget', setting('desk_budget')) }}" required><p class="note mt-1 mb-0">Déjà dépensé ce mois-ci : {{ nf($cost, 2) }} $. L’IA s’arrête avant de dépasser.</p></div></div></section>
-    <section class="panel"><h2>Veille du matin</h2>
+    <section class="panel"><h2>Veille et éditions</h2>
       <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="dk-on" name="desk_on" value="1" @checked(setting('desk_on'))><label class="form-check-label" for="dk-on">Lire les sources chaque heure et préparer les sujets automatiquement</label></div>
       <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" id="dk-mail" name="desk_mail" value="1" @checked(setting('desk_mail'))><label class="form-check-label" for="dk-mail">M’envoyer un e-mail pour les sujets et les brouillons prêts</label></div>
-      <div class="row g-3"><div class="col-sm-6"><label class="form-label" for="dk-h">Heure de préparation</label><select id="dk-h" name="desk_hour" class="form-select">@for ($h = 0; $h < 24; $h++)<option value="{{ $h }}" @selected((int) old('desk_hour', setting('desk_hour')) === $h)>{{ $h }} h</option>@endfor</select></div>
-        <div class="col-sm-6"><label class="form-label" for="dk-c">Sujets proposés par jour</label><input id="dk-c" name="desk_count" type="number" min="3" max="15" class="form-control" value="{{ old('desk_count', setting('desk_count')) }}" required></div></div>
+      <div class="row g-3"><div class="col-sm-6"><label class="form-label" for="dk-h">Heures des éditions</label><input id="dk-h" name="desk_hours" class="form-control" required maxlength="60" value="{{ old('desk_hours', implode(', ', \App\Services\Desk\NewsDesk::hours())) }}"><p class="note mt-1 mb-0">Séparées par des virgules, heure d’Abidjan : 7, 12, 17.</p></div>
+        <div class="col-sm-6"><label class="form-label" for="dk-c">Sujets proposés par édition</label><input id="dk-c" name="desk_count" type="number" min="3" max="15" class="form-control" value="{{ old('desk_count', setting('desk_count')) }}" required></div></div>
       <h3 class="h-sm mt-4">Fil rouge de la semaine</h3>
       <div class="row g-2">@foreach (\App\Services\Desk\NewsDesk::DAYS as $i => $d)<div class="col-md-6 dk-day"><label for="dk-d{{ $i }}">{{ $d }}</label><input id="dk-d{{ $i }}" name="desk_week[]" class="form-control" maxlength="120" value="{{ old('desk_week.'.$i, setting('desk_week')[$i] ?? '') }}"></div>@endforeach</div></section>
     <section class="panel"><h2>Rédaction</h2>
@@ -94,7 +98,7 @@
         <div class="col-sm-6 col-lg-3"><label class="form-label" for="dk-r">Recherches par article</label><input id="dk-r" name="desk_searches" type="number" min="1" max="6" class="form-control" value="{{ old('desk_searches', setting('desk_searches')) }}" required></div>
         <div class="col-sm-6 col-lg-3"><label class="form-label" for="dk-a">Signature</label><select id="dk-a" name="desk_author" class="form-select">@foreach ($authors as $au)<option value="{{ $au->id }}" @selected((int) old('desk_author', \App\Services\Desk\Writer::authorId()) === $au->id)>{{ $au->name }}</option>@endforeach</select></div>
         <div class="col-sm-6 col-lg-3"><label class="form-label" for="dk-sl">Créneaux de publication</label><input id="dk-sl" name="desk_slots" class="form-control" value="{{ old('desk_slots', setting('desk_slots')) }}" required maxlength="120"></div>
-        <div class="col-12"><p class="dk-note mb-3"><b>Angle africain.</b> Toujours appliqué aux sujets et aux articles : le continent est au centre du titre, du chapeau et de l’ouverture, avec des faits sourcés.</p><label class="form-label" for="dk-st">Ligne éditoriale</label><textarea id="dk-st" name="desk_style" rows="8" class="form-control" maxlength="4000" required>{{ old('desk_style', setting('desk_style')) }}</textarea></div>
+        <div class="col-12"><div class="dk-note mb-3"><b>Toujours appliqués.</b> L’angle africain, et votre ligne éditoriale officielle ({{ \App\Services\Desk\Charter::VERSION }}) : trois piliers, style, proscriptions, distinction entre faits, annonces et opinions, objectifs des rubriques.<details class="dk-edit"><summary>Lire la charte appliquée</summary><p class="mt-2 mb-2" style="white-space:pre-line">{{ \App\Services\Desk\Charter::PILLARS }}</p><p class="mb-2" style="white-space:pre-line">{{ \App\Services\Desk\Charter::STYLE }}</p><p class="mb-0" style="white-space:pre-line">{{ \App\Services\Desk\Charter::RUBRIQUES }}</p></details></div><label class="form-label" for="dk-st">Vos consignes complémentaires</label><textarea id="dk-st" name="desk_style" rows="8" class="form-control" maxlength="4000" required>{{ old('desk_style', setting('desk_style')) }}</textarea></div>
         <div class="col-12"><label class="form-label" for="dk-l">Style appris de vos corrections</label><textarea id="dk-l" name="desk_learned" rows="5" class="form-control" maxlength="4000" placeholder="Se remplit avec le bouton ci-dessous. Vous pouvez aussi écrire vos propres règles.">{{ old('desk_learned', setting('desk_learned')) }}</textarea>
           <p class="d-flex gap-2 align-items-center flex-wrap mt-2 mb-0"><button class="mini-btn" type="submit" form="dk-learn" @disabled(! $ready || $learnable < 2)>Apprendre de mes corrections</button><span class="note">{{ $learnable }} brouillon(s) corrigé(s) puis publié(s) ; il en faut au moins 2.</span></p></div></div></section>
     <button class="btn btn-red" type="submit">Enregistrer les réglages</button></form>

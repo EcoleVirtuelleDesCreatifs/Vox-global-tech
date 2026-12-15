@@ -19,7 +19,7 @@ return new class extends Migration
 
                 return $l?->isLive() ? '['.$m[2].']('.$l->url().')' : $m[2];
             }, $d['text']);
-            $a->fill(['title' => $d['title'], 'chapo' => $d['chapo'], 'body' => Article::textToBody($text), 'region' => $d['region'], 'country' => $d['country'] ?: null, 'tags' => $d['tags'],
+            $a->fill(['nature' => $d['nature'] ?? 'Fait', 'title' => $d['title'], 'chapo' => $d['chapo'], 'body' => Article::textToBody($text), 'region' => $d['region'], 'country' => $d['country'] ?: null, 'tags' => $d['tags'],
                 'sources' => array_map(fn ($s) => $s[0].', '.$s[1], $d['src']), 'seo_title' => $d['seo'], 'seo_description' => $d['desc']]);
             $a->read_time = Article::estimateReadTime($a->chapo.' '.$a->plainText());
             $a->save();

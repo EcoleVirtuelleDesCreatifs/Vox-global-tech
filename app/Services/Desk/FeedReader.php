@@ -48,7 +48,7 @@ class FeedReader
         } catch (Throwable) {
             throw new RuntimeException('Le site ne répond pas.');
         }
-        [$items, $final] = $this->resolve($res, $url);
+        [$items, $final] = $this->resolve($res, $url, true);
 
         return ['url' => $final, 'count' => count($items)];
     }
@@ -58,17 +58,20 @@ class FeedReader
         if (! $res instanceof Response) {
             throw new RuntimeException('Le site ne répond pas.');
         }
-        [$items, $url] = $this->resolve($res, $s->url);
+        [$items, $url, $html] = $this->resolve($res, $s->url);
+        // Page sans flux : au premier passage, on mémorise l'existant sans le présenter comme une nouveauté
+        $first = $html && ! $s->items()->exists() && ! $s->html;
         $new = 0;
         $min = now()->subDays(self::WINDOW_DAYS);
         foreach (array_slice($items, 0, 40) as $i) {
             if ($i['date']->lt($min)) {
                 continue;
             }
+            $i['date'] = $first ? now()->subDays(self::WINDOW_DAYS) : $i['date'];
             $row = NewsItem::firstOrCreate(['url_hash' => sha1($i['url'])], ['news_source_id' => $s->id, 'title' => $i['title'], 'url' => $i['url'], 'summary' => $i['summary'], 'published_at' => $i['date']]);
-            $new += $row->wasRecentlyCreated ? 1 : 0;
+            $new += $row->wasRecentlyCreated && ! $first ? 1 : 0;
         }
-        $s->update(['url' => $url, 'checked_at' => now(), 'last_ok_at' => now(), 'error' => null]);
+        $s->update(['url' => $url, 'html' => $html, 'checked_at' => now(), 'last_ok_at' => now(), 'error' => null]);
 
         return $new;
     }
@@ -78,23 +81,26 @@ class FeedReader
         $s->update(['checked_at' => now(), 'error' => Str::limit($why, 190)]);
     }
 
-    /** Analyse la réponse ; si c'est une page web, cherche le flux qu'elle annonce. */
+    /** Analyse la réponse ; si c'est une page web, cherche son flux, sinon lit ses titres. @return array{0:array,1:string,2:bool} */
     private function resolve(Response $res, string $url): array
     {
         $body = $this->body($res);
         if ($items = $this->parse($body, $url)) {
-            return [$items, $url];
+            return [$items, $url, false];
         }
         $feed = $this->discover($body, $url);
         if ($feed && $feed !== $url && $this->isPublic($feed)) {
             try {
                 $next = $this->prepare(Http::timeout(10))->get($feed);
+                if ($items = $this->parse($this->body($next), $feed)) {
+                    return [$items, $feed, false];
+                }
             } catch (Throwable) {
-                throw new RuntimeException('Le flux annoncé par le site ne répond pas.');
+                // flux annoncé mais illisible : on se rabat sur les titres de la page
             }
-            if ($items = $this->parse($this->body($next), $feed)) {
-                return [$items, $feed];
-            }
+        }
+        if (count($items = $this->headlines($body, $url)) >= 3) {
+            return [$items, $url, true];
         }
         throw new RuntimeException('Aucun flux d’actualité lisible à cette adresse.');
     }
@@ -148,6 +154,34 @@ class FeedReader
         }
 
         return $out;
+    }
+
+    /** Titres d'une page d'actualités sans flux : liens portés par un intertitre ou dont le texte est assez long. */
+    private function headlines(string $html, string $base): array
+    {
+        $dom = new \DOMDocument;
+        $before = libxml_use_internal_errors(true);
+        $ok = $html !== '' && $dom->loadHTML('<?xml encoding="UTF-8">'.mb_convert_encoding($html, 'UTF-8', preg_match('/charset=["\']?(iso-8859-1|windows-1252)/i', substr($html, 0, 3000)) ? 'Windows-1252' : 'UTF-8'), LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($before);
+        if (! $ok) {
+            return [];
+        }
+        $host = fn (string $u) => preg_replace('/^www\./', '', strtolower((string) parse_url($u, PHP_URL_HOST)));
+        $out = [];
+        $x = new \DOMXPath($dom);
+        foreach ($x->query('//a[@href][not(ancestor::nav)][not(ancestor::footer)][not(ancestor::header[not(ancestor::article)])]') as $a) {
+            $title = $this->text($a->textContent, 290);
+            $inHeading = $x->query('ancestor::h1|ancestor::h2|ancestor::h3|ancestor::h4|.//h1|.//h2|.//h3|.//h4', $a)->length > 0;
+            $words = str_word_count(\Illuminate\Support\Str::ascii($title));
+            $url = $this->cleanUrl($this->absolute($a->getAttribute('href'), $base));
+            if (! $url || mb_strlen($url) > 700 || $host($url) !== $host($base) || rtrim($url, '/') === rtrim($base, '/') || $words < ($inHeading ? 4 : 7) || mb_strlen($title) > 220 || isset($out[$url])) {
+                continue;
+            }
+            $out[$url] = ['title' => $title, 'url' => $url, 'summary' => '', 'date' => now()];
+        }
+
+        return array_slice(array_values($out), 0, 40);
     }
 
     private function discover(string $html, string $base): ?string

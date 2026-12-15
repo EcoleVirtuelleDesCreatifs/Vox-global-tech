@@ -119,8 +119,8 @@ class DeskTest extends TestCase
         $this->put('/admin/desk/reglages', ['desk_budget' => 400, 'desk_count' => 5]);
         $this->assertSame(30, setting('desk_budget'));
         Http::fake(['ok.test/*' => Http::response($this->rss(['Titre'], 'ok.test')), '*' => Http::response('<html></html>')]);
-        $this->post('/admin/desk/sources', ['name' => 'Bon', 'url' => 'https://ok.test/feed', 'zone' => 'Monde'])->assertSessionHas('ok');
-        foreach (['https://vide.test/', 'http://169.254.169.254/', 'http://localhost/'] as $u) $this->post('/admin/desk/sources', ['name' => 'X', 'url' => $u, 'zone' => 'Monde'])->assertSessionHas('err');
+        $this->post('/admin/desk/sources', ['name' => 'Bon', 'url' => 'https://ok.test/feed', 'zone' => 'Innovation'])->assertSessionHas('ok');
+        foreach (['https://vide.test/', 'http://169.254.169.254/', 'http://localhost/'] as $u) $this->post('/admin/desk/sources', ['name' => 'X', 'url' => $u, 'zone' => 'Innovation'])->assertSessionHas('err');
         $this->actingAs($this->admin())->put('/admin/desk/reglages', $this->form(['desk_budget' => 20, 'desk_count' => 5, 'desk_on' => 1]))->assertSessionHas('ok');
         $this->assertSame([20, 5, true, false], [setting('desk_budget'), setting('desk_count'), setting('desk_on'), setting('desk_mail')]);
         $this->get('/admin/diagnostic')->assertOk()->assertSee('Desk VOX');
@@ -128,7 +128,7 @@ class DeskTest extends TestCase
 
     private function form(array $x = []): array
     {
-        return $x + ['desk_model' => 'claude-sonnet-5-5', 'desk_budget' => 30, 'desk_count' => 8, 'desk_hour' => 6, 'desk_words' => 600, 'desk_searches' => 3, 'desk_slots' => '9:00, 18:00',
+        return $x + ['desk_model' => 'claude-sonnet-5-5', 'desk_budget' => 30, 'desk_count' => 8, 'desk_hours' => '17, 7,12', 'desk_words' => 600, 'desk_searches' => 3, 'desk_slots' => '9:00, 18:00',
             'desk_style' => 'Sobre.', 'desk_learned' => '', 'desk_week' => array_fill(0, 7, 'Thème')];
     }
 
@@ -169,9 +169,9 @@ class DeskTest extends TestCase
         Http::fake(['api.anthropic.com/*' => Http::sequence()
             ->push(['stop_reason' => 'pause_turn', 'usage' => $use, 'content' => [['type' => 'server_tool_use', 'id' => 's', 'name' => 'web_search', 'input' => (object) []], $page('https://a.test/1', 'NALA paid 2.5 million. '.$copied)]])
             ->push(['stop_reason' => 'end_turn', 'usage' => $use, 'content' => [$page('https://b.test/2', 'Confirmed.'), ['type' => 'text', 'text' => 'Faits : rachat pour 2,5 millions.']]])
-            ->push($json(['titre' => 'NALA s’offre Mon Remit', 'chapeau' => 'Le groupe se renforce.', 'texte' => $body, 'titre_google' => str_repeat('Titre google ', 9), 'description_google' => 'Desc', 'mots_cles' => ['Fintech', 'NALA'], 'rubrique' => 'startups', 'sous_rubrique' => 'n’existe pas', 'thematique' => 'fintech', 'region' => 'Afrique', 'pays' => 'Tanzanie',
+            ->push($json(['titre' => 'NALA s’offre Mon Remit', 'chapeau' => 'Le groupe se renforce.', 'texte' => $body, 'titre_google' => str_repeat('Titre google ', 9), 'description_google' => 'Desc', 'mots_cles' => ['Fintech', 'NALA'], 'rubrique' => 'startups', 'sous_rubrique' => 'n’existe pas', 'thematique' => 'fintech', 'nature' => 'annonce', 'region' => 'Afrique', 'pays' => 'Tanzanie',
                 'sources' => [['nom' => 'A', 'url' => 'https://a.test/1', 'officielle' => false], ['nom' => 'Inventée', 'url' => 'https://faux.test/9', 'officielle' => true]]]))
-            ->push($json(['verifications' => [['affirmation' => 'Rachat', 'statut' => 'confirmé', 'url' => 'https://a.test/1', 'remarque' => ''], ['affirmation' => 'Pays', 'statut' => 'non confirmé', 'url' => 'https://faux.test/9', 'remarque' => 'Absent']]]))]);
+            ->push($json(['charte' => [['point' => 'Annonce présentée comme un fait', 'remarque' => 'Écrire « affirme ».']], 'verifications' => [['affirmation' => 'Rachat', 'statut' => 'confirmé', 'url' => 'https://a.test/1', 'remarque' => ''], ['affirmation' => 'Pays', 'statut' => 'non confirmé', 'url' => 'https://faux.test/9', 'remarque' => 'Absent']]]))]);
 
         $this->actingAs($admin = $this->admin());
         $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect();
@@ -189,6 +189,9 @@ class DeskTest extends TestCase
         $this->assertTrue($t->weakSources());
         $ko = collect($t->checks['items'])->where('state', 'ko')->pluck('text')->implode(' | ');
         $this->assertStringContainsString('47', $ko);
+        $this->assertStringContainsString('Charte : Annonce', $ko);
+        $this->assertSame('Annonce', $a->nature);
+        Http::assertSent(fn ($r) => str_contains((string) ($r['system'] ?? ''), 'titres sensationnalistes') && str_contains($r['system'], 'africain'));
         $this->assertStringNotContainsString('2,5', $ko);
         $this->assertStringContainsString('the company said it', $ko);
         $this->assertSame('', $t->notes['pages'][0]['text']);
@@ -266,6 +269,38 @@ class DeskTest extends TestCase
             $this->assertFalse($L::isEnglish($a->bodyToText()));
             $this->assertStringNotContainsString('{{', $a->bodyToText());
             $this->assertLessThanOrEqual(60, mb_strlen($a->seo_title));
+        }
+    }
+
+    public function test_three_editions_in_french_with_official_pages(): void
+    {
+        config(['services.claude.key' => null]);
+        Mail::fake();
+        $page = fn (array $t) => '<html><body><nav><a href="/menu">Un lien de menu très long qui ne compte pas ici</a></nav>'.implode('', array_map(fn ($x, $i) => '<h3><a href="/actu-'.md5($x).'">'.$x.'</a></h3>', $t, array_keys($t))).'</body></html>';
+        $old = ['Le ministre reçoit une délégation étrangère', 'Une plateforme numérique pour les communes', 'Les travaux de la route avancent bien'];
+        $now = $old;
+        $feed = ['Wave lève des fonds au Sénégal', 'Why the market must change now'];
+        Http::fake(['gouv.test/*' => function () use (&$now, $page) { return Http::response($page($now)); }, 'a.test/*' => function () use (&$feed) { return Http::response($this->rss($feed)); }]);
+        $this->sources(['A' => 'https://a.test/feed', 'Gouv' => 'https://gouv.test/actualites']);
+        NewsSource::where('name', 'Gouv')->update(['zone' => 'Officielle']);
+        $this->travelTo(today()->setTime(7, 0));
+        $this->artisan('vox:sujets --mail')->assertSuccessful();
+        $t = NewsTopic::all();
+        $this->assertSame([['Wave lève des fonds au Sénégal', 7]], $t->map(fn ($x) => [$x->title, $x->edition])->all());
+        $this->assertTrue(NewsSource::where('name', 'Gouv')->sole()->html);
+
+        $this->travelTo(today()->setTime(12, 0));
+        $now = [...$old, 'Le gouvernement lance un portail numérique pour les startups', 'Cérémonie officielle au palais cette semaine'];
+        $this->artisan('vox:sujets --mail')->assertSuccessful();
+        $this->artisan('vox:sujets')->assertSuccessful();
+        $this->assertSame([[12, 'Le gouvernement lance un portail numérique pour les startups'], [7, 'Wave lève des fonds au Sénégal']], app(NewsDesk::class)->today()->map(fn ($x) => [$x->edition, $x->title])->all());
+        Mail::assertSent(VoxMail::class, fn ($m) => str_contains($m->mailSubject, 'édition de 12 h'));
+        $this->actingAs($this->admin())->get('/admin/desk')->assertOk()->assertSeeInOrder(['Prochaine : 17 h', 'Édition de 12 h', 'Édition de 7 h'])->assertSee('1 titres en anglais')->assertDontSee('Why the market');
+
+        $due = fn ($h) => collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->filter(fn ($e) => str_contains((string) $e->command, 'vox:sujets --mail'))->every(fn ($e) => $e->filtersPass(app()));
+        foreach ([7 => true, 9 => false, 12 => true, 17 => true, 22 => false] as $h => $want) {
+            $this->travelTo(today()->setTime($h, 0));
+            $this->assertSame($want, $due($h), "$h h");
         }
     }
 }

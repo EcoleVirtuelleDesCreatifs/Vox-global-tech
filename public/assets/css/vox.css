@@ -279,3 +279,5 @@ a.chip { text-decoration: none; }
 .dk-okbox { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem 0 .3rem; font-weight: 500; cursor: pointer; } .dk-okbox input { flex: none; margin-top: .15rem; }
 @media (max-width: 575.98px) { .dk-chk { margin-inline: .8rem; } .dk-chk li { flex-wrap: wrap; gap: .2rem .8rem; } .dk-chk li > div { flex: 1 0 100%; order: 3; } }
 .dk-edit { margin-top: .9rem; } .dk-edit > summary { cursor: pointer; font-weight: 500; font-size: .9rem; text-decoration: underline; width: max-content; } .dk-edit form { padding-top: .9rem; max-width: 720px; } .dk-kept { flex-wrap: wrap; } .dk-full { flex: 1 0 100%; } .dk-full .dk-edit { margin-top: 0; }
+.dk-ed { font-size: 1.15rem; font-weight: 500; margin: .8rem 0 .1rem; }
+.dk-rules { margin: .6rem 0 0; padding-left: 1.2rem; font-size: .93rem; } .dk-chk .dk-rules li { display: list-item; border: 0; padding: .15rem 0; }

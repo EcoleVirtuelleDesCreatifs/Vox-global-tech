@@ -89,7 +89,7 @@ class DeskController extends Controller
     public function status(Request $r, NewsTopic $topic)
     {
         $d = $r->validate(['status' => ['required', Rule::in(NewsTopic::STATUSES)]]);
-        $topic->update(['status' => $d['status'], 'chosen_by' => $r->user()->id] + ($d['status'] === 'proposé' ? ['day' => today()->toDateString()] : []));
+        $topic->update(['status' => $d['status'], 'chosen_by' => $r->user()->id] + ($d['status'] === 'proposé' ? ['day' => today()->toDateString(), 'edition' => NewsDesk::edition()] : []));
         if ($d['status'] === 'retenu') {
             ActivityLog::record('a retenu le sujet « '.$topic->title.' »');
         }
@@ -148,17 +148,19 @@ class DeskController extends Controller
         $d = $r->validate([
             'desk_key' => ['nullable', 'string', 'max:300', 'regex:/^[\x21-\x7E]+$/'],
             'desk_model' => ['required', Rule::in(array_keys(Claude::MODELS))],
-            'desk_budget' => 'required|integer|min:1|max:500', 'desk_count' => 'required|integer|min:3|max:15', 'desk_hour' => 'required|integer|min:0|max:23',
+            'desk_budget' => 'required|integer|min:1|max:500', 'desk_count' => 'required|integer|min:3|max:15', 'desk_hours' => ['required', 'string', 'max:60', 'regex:/^\s*([01]?\d|2[0-3])(\s*[,;]\s*([01]?\d|2[0-3])){0,5}\s*$/'],
             'desk_words' => 'required|integer|in:400,600,900,1200', 'desk_searches' => 'required|integer|min:1|max:6',
             'desk_slots' => ['required', 'string', 'max:120', 'regex:/^\s*([01]?\d|2[0-3]):[0-5]\d(\s*[,;]\s*([01]?\d|2[0-3]):[0-5]\d)*\s*$/'],
             'desk_author' => 'nullable|exists:authors,id', 'desk_style' => 'required|string|max:4000', 'desk_learned' => 'nullable|string|max:4000',
             'desk_week' => 'required|array|size:7', 'desk_week.*' => 'nullable|string|max:120',
-        ], ['desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.', 'desk_slots.regex' => 'Écrivez les créneaux ainsi : 09:00, 13:00, 18:00.', 'desk_style.required' => 'La ligne éditoriale est obligatoire.']);
+        ], ['desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.', 'desk_hours.regex' => 'Écrivez les heures ainsi : 7, 12, 17.', 'desk_slots.regex' => 'Écrivez les créneaux ainsi : 09:00, 13:00, 18:00.', 'desk_style.required' => 'La ligne éditoriale est obligatoire.']);
         $key = $d['desk_key'] ?? null;
         unset($d['desk_key']);
-        foreach (['desk_budget', 'desk_count', 'desk_hour', 'desk_words', 'desk_searches'] as $k) {
+        foreach (['desk_budget', 'desk_count', 'desk_words', 'desk_searches'] as $k) {
             $d[$k] = (int) $d[$k];
         }
+        $d['desk_hours'] = array_map('intval', preg_split('/\s*[,;]\s*/', trim($d['desk_hours'])));
+        sort($d['desk_hours']);
         $d['desk_week'] = array_map(fn ($x) => trim((string) $x), array_values($d['desk_week']));
         $d['desk_learned'] = (string) ($d['desk_learned'] ?? '');
         $settings->set($d + ['desk_on' => $r->boolean('desk_on'), 'desk_mail' => $r->boolean('desk_mail')]);

@@ -23,7 +23,7 @@ return new class extends Migration
                 return $a?->isLive() ? '['.$m[2].']('.$a->url().')' : $m[2];
             }, $d['text']);
             $a = new Article([
-                'slug' => $d['slug'], 'title' => $d['title'], 'chapo' => $d['chapo'], 'body' => Article::textToBody($text), 'type' => 'article', 'nature' => 'Fait',
+                'slug' => $d['slug'], 'title' => $d['title'], 'chapo' => $d['chapo'], 'body' => Article::textToBody($text), 'type' => 'article', 'nature' => $d['nature'] ?? 'Fait',
                 'rubrique_id' => $rub->id, 'sub' => in_array($d['sub'], $rub->subs ?? [], true) ? $d['sub'] : null, 'theme_id' => $d['theme'] ? Theme::where('slug', $d['theme'])->value('id') : null,
                 'region' => $d['region'], 'country' => $d['country'] ?: null, 'author_id' => Writer::authorId(), 'published_at' => Writer::nextSlot(), 'status' => 'brouillon', 'views' => 0,
                 'tags' => $d['tags'], 'sources' => array_map(fn ($s) => $s[0].', '.$s[1], $d['src']), 'seo_title' => $d['seo'], 'seo_description' => $d['desc'],

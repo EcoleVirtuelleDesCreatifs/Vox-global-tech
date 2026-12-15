@@ -217,9 +217,9 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->every
 Schedule::command('vox:publish-scheduled')->everyMinute()->withoutOverlapping();
 Schedule::command('vox:campaigns')->dailyAt('07:30');
 Schedule::command('vox:weekly-report')->weeklyOn(1, '08:00');
-// Desk VOX : lecture des sources chaque heure, sujets à l'heure choisie, et préparation demandée depuis l'admin
-Schedule::command('vox:veille')->hourlyAt(12)->when(fn () => setting('desk_on') && now()->hour !== (int) setting('desk_hour'))->withoutOverlapping(30)->runInBackground();
-Schedule::command('vox:sujets --mail')->hourly()->when(fn () => setting('desk_on') && now()->hour === (int) setting('desk_hour'))->runInBackground();
+// Desk VOX : lecture des sources chaque heure, éditions aux heures choisies, et préparation demandée depuis l'admin
+Schedule::command('vox:veille')->hourlyAt(12)->when(fn () => setting('desk_on') && ! in_array(now()->hour, \App\Services\Desk\NewsDesk::hours(), true))->withoutOverlapping(30)->runInBackground();
+Schedule::command('vox:sujets --mail')->hourly()->when(fn () => setting('desk_on') && in_array(now()->hour, \App\Services\Desk\NewsDesk::hours(), true))->runInBackground();
 Schedule::command('vox:sujets')->everyMinute()->when(fn () => Cache::has('vox.desk.run'))->name('vox-desk-demande')->withoutOverlapping(10)->runInBackground();
 Schedule::command('vox:rediger')->everyMinute()->when(fn () => \App\Models\NewsTopic::whereIn('draft_state', array_keys(\App\Models\NewsTopic::STEPS))->exists())->withoutOverlapping(15)->runInBackground();
 Schedule::command('vox:prune')->dailyAt('03:15');
