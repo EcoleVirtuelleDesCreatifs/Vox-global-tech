@@ -1,88 +1,98 @@
 [
  {
   "slug": "capital-risque-africain-liquidite-launch-africa",
-  "title": "Capital-risque : en Afrique, les fonds d’amorçage pressés de rendre l’argent plus tôt",
-  "chapo": "Pour Zachariah George, de Launch Africa Ventures, attendre quinze ans une grande sortie n’est plus tenable. Il plaide pour des reventes de parts à chaque étape de la vie des startups.",
+  "title": "Startups africaines : les sorties reculent, les fonds cherchent à rendre l’argent",
+  "chapo": "Onze sorties seulement au premier semestre 2026, et des acheteurs surtout étrangers. Pour rembourser leurs investisseurs, des fonds africains veulent passer le relais plus tôt.",
   "rub": "startups",
   "sub": "Financements & investissements",
   "theme": null,
   "region": "Afrique",
-  "country": "Afrique du Sud",
+  "country": "",
   "tags": [
+   "Startups africaines",
    "Capital-risque",
-   "Launch Africa",
-   "Startups",
-   "Financement",
-   "Marché secondaire"
+   "Investissement en Afrique",
+   "AVCA",
+   "Launch Africa"
   ],
-  "seo": "Capital-risque en Afrique : le défi des sorties",
-  "desc": "Launch Africa appelle les fonds d’amorçage africains à générer de la liquidité à chaque étape, sans attendre une sortie après quinze ans.",
+  "seo": "Startups africaines : pourquoi les sorties reculent",
+  "desc": "Onze sorties au premier semestre 2026 : comment les fonds africains comptent rendre l’argent, et ce que les fondateurs doivent préparer.",
   "src": [
    [
     "Disrupt Africa",
     "https://disruptafrica.com/2026/12/15/early-stage-vcs-must-pass-the-baton-or-lose-the-race/"
    ],
    [
-    "Tom Jackson, The future of VC in Africa",
-    "https://tomdisrupt.substack.com/p/pass-the-baton-or-lose-the-race-exits"
+    "AVCA, rapport sur le capital-risque en Afrique",
+    "https://www.avca.africa/data-intelligence/research-publications/q2-2026-venture-capital-in-africa-report/"
    ],
    [
-    "Tom Jackson, bilan des événements du Cap",
+    "Tom Jackson, bilan des rencontres du Cap",
     "https://tomdisrupt.substack.com/p/6-key-takeaways-from-cape-towns-2026"
+   ],
+   [
+    "ESI Africa, record de 2025",
+    "https://www.esi-africa.com/business-and-markets/africa-venture-capital-market-steadies-but-recovery-still-distant/"
    ]
   ],
   "chk": [
    [
-    "one",
-    "Premier versement d’environ 2,5 millions de dollars aux investisseurs, près de 7 % des sommes appelées, 11 sorties.",
-    0,
-    "Chiffres donnés par Launch Africa, rapportés par un seul média."
+    "ok",
+    "11 sorties au premier semestre 2026, deux fois moins qu’un an plus tôt.",
+    1,
+    "Donnée de l’AVCA, association du secteur. D’autres observateurs comptent différemment : AU-Startups en annonce 25."
+   ],
+   [
+    "ok",
+    "Record de 34 sorties en 2025.",
+    3,
+    ""
    ],
    [
     "one",
-    "Citation de Zachariah George sur les quinze ans de patience.",
+    "2,5 millions de dollars rendus par Launch Africa, près de 7 % des sommes appelées.",
+    0,
+    "Chiffres de l’entreprise."
+   ],
+   [
+    "one",
+    "Citation de Zachariah George.",
     0,
     "Traduite de l’anglais."
    ],
    [
     "one",
-    "SuperReturn Africa s’est tenu du 1er au 3 décembre au Cap.",
+    "Regroupement de fonds de pension au Ghana.",
     2,
     ""
    ],
    [
-    "ok",
-    "Les intervenants de deux sessions placent les sorties avant la croissance.",
-    1,
-    "Le détail de cet article est réservé aux abonnés : seule l’introduction a été lue."
-   ],
-   [
     "one",
-    "Conseils aux fondateurs, en fin d’article.",
+    "Conseils aux fondateurs.",
     null,
     "Analyse de la rédaction, à valider ou à adapter."
    ]
   ],
-  "text": "Les fonds africains de capital-risque qui investissent au démarrage des startups doivent rendre de l’argent à leurs investisseurs à chaque étape, sans attendre une grande sortie finale. C’est le message porté par Zachariah George, cofondateur et associé-gérant de Launch Africa Ventures, lors de SuperReturn Africa, organisé au Cap du 1er au 3 décembre 2026, [rapporte Disrupt Africa](https://disruptafrica.com/2026/12/15/early-stage-vcs-must-pass-the-baton-or-lose-the-race/).\n\n## Quinze ans, c’est trop long\n\nUn fonds d’amorçage entre au capital de très jeunes entreprises, dont les revenus se situent souvent entre 25 000 et 50 000 dollars par mois. S’il mise seulement sur une introduction en Bourse ou sur le rachat par un grand groupe, il peut patienter une quinzaine d’années avant de revoir son argent.\n\nOr ceux qui financent ces fonds ne l’entendent pas ainsi. « Je ne pense pas que les investisseurs aient quinze ans de patience », résume Zachariah George (propos traduits de l’anglais).\n\n## Transmettre le relais\n\nLe dirigeant compare le parcours d’une startup à une course de relais. Le premier investisseur accompagne l’entreprise sur une distance, puis cède sa place à un acteur mieux armé pour l’étape suivante. Seules quelques très grandes maisons, comme l’américaine Sequoia, ont selon lui assez de fonds différents pour courir toute la distance.\n\nConcrètement, cela passe par le marché secondaire. Un fonds y revend ses parts à un autre investisseur, alors que l’entreprise poursuit sa croissance. L’argent circule sans attendre la vente de la société elle-même.\n\nLaunch Africa dit agir des deux côtés. Le fonds vend une partie de ses participations, et il rachète aussi les parts de particuliers entrés très tôt, qui attendaient depuis des années.\n\n## Un premier retour encore modeste\n\nLa société, installée à Maurice, avance ses propres chiffres. En juin, elle a versé pour la première fois de l’argent aux investisseurs de son premier fonds, doté de 36 millions de dollars. Le montant atteint environ 2,5 millions de dollars, soit près de 7 % des sommes appelées.\n\nCette distribution provient de 11 sorties, dont environ huit ventes de parts sur le marché secondaire. Les autres sont des cessions à des groupes ou des rachats par les dirigeants.\n\nCes données viennent de Launch Africa. Elles montrent une méthode qui commence à produire des résultats, mais l’essentiel du capital reste à rendre.\n\n## Un modèle de fonds à revoir\n\nZachariah George remet aussi en cause la structure habituelle des fonds : cinq ans pour investir, cinq ans pour récolter, puis deux prolongations d’un an. À l’arrivée, beaucoup restituent peu d’argent, ou pas du tout.\n\nLe sujet dépasse une seule maison. Selon le journaliste Tom Jackson, qui a suivi l’événement, les intervenants de deux sessions [partagent le même constat](https://tomdisrupt.substack.com/p/pass-the-baton-or-lose-the-race-exits) : la question n’est plus de savoir quelles entreprises grandissent le plus vite, mais si les fonds peuvent rembourser ceux qui leur font confiance.\n\n## Ce que cela change pour les fondateurs\n\nPour un entrepreneur, cette évolution a une conséquence pratique : ses premiers investisseurs pourraient vendre leurs parts plus tôt. Trois points méritent donc son attention.\n\n- Tenir à jour la répartition du capital, car un acheteur la demandera.\n- Lire les clauses de cession du pacte d’actionnaires avant de signer.\n- Préparer des comptes fiables, utiles à une levée comme à une vente de parts.\n\nLes capitaux continuent d’arriver sur le continent, comme le montrent {{first-circle-capital-fonds-26-millions-fintechs-africaines|le fonds de First Circle Capital pour les fintechs}} ou {{enza-capital-fonds-ia-21-millions-premiere-cloture|celui d’Enza Capital pour l’intelligence artificielle}}. Leur capacité à rendre cet argent pèsera sur le prochain cycle de financement."
+  "text": "Les startups africaines lèvent des fonds, mais leurs investisseurs peinent encore à récupérer leur mise. Au premier semestre 2026, le continent n’a compté que 11 sorties dans le capital-risque, deux fois moins qu’un an plus tôt, [selon l’association AVCA](https://www.avca.africa/data-intelligence/research-publications/q2-2026-venture-capital-in-africa-report/). Le coup de frein est net après le record de 34 sorties en 2025.\n\nUne sortie, c’est le moment où un investisseur revend ses parts et encaisse. Sans elle, il ne rembourse pas ceux qui lui ont confié leur argent, et le prochain fonds devient difficile à réunir.\n\n## Une dépendance aux acheteurs étrangers\n\nLes chiffres de l’AVCA montrent deux fragilités. Neuf sorties rendues publiques sur dix passent par la vente à une entreprise, car les Bourses africaines accueillent très peu de jeunes sociétés technologiques. Et huit acheteurs sur dix viennent de l’extérieur du continent.\n\nLa valeur créée à Lagos, Nairobi, Le Caire ou Abidjan se réalise donc souvent ailleurs, au rythme d’acheteurs qui ont d’autres priorités.\n\n## Passer le relais plus tôt\n\nComment débloquer la situation ? Zachariah George, cofondateur de Launch Africa Ventures, défend une réponse adaptée au continent. Il l’a exposée à SuperReturn Africa, réuni au Cap du 1er au 3 décembre, [rapporte Disrupt Africa](https://disruptafrica.com/2026/12/15/early-stage-vcs-must-pass-the-baton-or-lose-the-race/).\n\nUn fonds d’amorçage qui attend une entrée en Bourse ou un grand rachat peut patienter quinze ans. « Je ne pense pas que les investisseurs aient quinze ans de patience », prévient-il (propos traduits de l’anglais). Il propose de voir le financement comme une course de relais : le premier investisseur revend ses parts à un acteur plus solide, pendant que la startup continue de grandir.\n\nSa société, installée à Maurice, applique cette méthode. En juin, elle a rendu environ 2,5 millions de dollars aux investisseurs de son premier fonds, qui en pesait 36 millions. Cela représente près de 7 % des sommes appelées, grâce à 11 sorties, dont environ huit reventes de parts. L’essentiel du capital reste donc à rendre.\n\n## L’argent africain, l’autre moitié de la réponse\n\nDes acheteurs plus nombreux sur le continent rendraient ces reventes plus faciles. Les regards se tournent vers les caisses de retraite, décrites comme la plus grande réserve de capital encore peu utilisée, [selon le bilan des rencontres du Cap](https://tomdisrupt.substack.com/p/6-key-takeaways-from-cape-towns-2026) dressé par le journaliste Tom Jackson.\n\nLe Ghana ouvre une voie : des fonds de pension s’y sont regroupés pour investir dans plusieurs gérants à la fois, ce qui répartit le risque. D’autres pistes concernent les assurances, les grandes entreprises et la diaspora.\n\nDes équipes africaines réunissent déjà des moyens, comme {{first-circle-capital-fonds-26-millions-fintechs-africaines|First Circle Capital pour les fintechs}} ou {{enza-capital-fonds-ia-21-millions-premiere-cloture|Enza Capital pour l’intelligence artificielle}}. Elles seront jugées sur leur capacité à rendre l’argent.\n\n## Ce que les fondateurs africains peuvent faire\n\nSi les premiers investisseurs vendent plus tôt, l’entrepreneur doit s’y préparer dès la première levée.\n\n- Tenir à jour la répartition du capital, car tout acheteur la demandera.\n- Lire les clauses de cession du pacte d’actionnaires avant de signer.\n- Produire des comptes fiables, dans un format compréhensible hors de son pays.\n- Identifier les entreprises africaines qui auraient intérêt à racheter la société, sans compter seulement sur un groupe étranger.\n\nLe continent a montré qu’il savait faire naître des startups. Il lui reste à bâtir le marché qui permettra de les revendre sur place."
  },
  {
   "slug": "apple-siri-recap-live-rewind-reportes",
-  "title": "Apple reporte Siri Recap et Live Rewind, ses outils de transcription sur Apple Watch",
-  "chapo": "La mise à jour 27.3 sort sans les deux fonctions qui transcrivent les conversations. Apple veut les améliorer, sur fond de critiques liées à la vie privée.",
+  "title": "Montres qui écoutent : ce que le report d’Apple change pour l’Afrique",
+  "chapo": "Siri Recap et Live Rewind attendront. Entre lois nationales, accord des personnes et langues absentes, le continent a de bonnes raisons de s’y préparer.",
   "rub": "actualites",
   "sub": "Big Tech",
   "theme": "ia",
-  "region": "Monde",
-  "country": "États-Unis",
+  "region": "Afrique",
+  "country": "Côte d’Ivoire",
   "tags": [
-   "Apple",
-   "Siri",
-   "Apple Watch",
    "Vie privée",
-   "Intelligence artificielle"
+   "Données personnelles",
+   "Apple Watch",
+   "Côte d’Ivoire",
+   "Langues africaines"
   ],
-  "seo": "Apple reporte Siri Recap et Live Rewind",
-  "desc": "Apple retire Siri Recap et Live Rewind de la mise à jour 27.3. Fonctionnement, critiques sur la vie privée et nouveautés disponibles.",
+  "seo": "Apple Watch qui écoute : que dit la loi en Afrique ?",
+  "desc": "Apple reporte Siri Recap et Live Rewind. Consentement, loi ivoirienne, langues africaines : ce qu’il faut savoir avant de transcrire une réunion.",
   "src": [
    [
     "TechCrunch",
@@ -91,120 +101,150 @@
    [
     "MacRumors",
     "https://www.macrumors.com/2026/12/14/apple-watch-siri-recap-delayed/"
+   ],
+   [
+    "CIPIT, université Strathmore",
+    "https://cipit.strathmore.edu/ai_dashboard/data-governance-across-africa-mapping-of-data-protection-laws/"
+   ],
+   [
+    "WeeTracker",
+    "https://weetracker.com/2026/04/30/africa-data-protection-enforcement/"
+   ],
+   [
+    "ARTCI, via AllAfrica",
+    "https://fr.allafrica.com/stories/202601290702.html"
+   ],
+   [
+    "Recording Law, Côte d’Ivoire",
+    "https://www.recordinglaw.com/fr/world-laws/world-recording-laws/ivory-coast-recording-laws/"
+   ],
+   [
+    "TechCabal",
+    "https://techcabal.com/2026/03/05/intron-expands-sahara-to-57-languages/"
    ]
   ],
   "chk": [
    [
+    "ko",
+    "Code pénal ivoirien : infraction, peine et accord présumé.",
+    5,
+    "Un seul site spécialisé. Faites confirmer ce passage par un juriste ivoirien avant de publier."
+   ],
+   [
     "ok",
-    "Siri Recap et Live Rewind sont absentes de la version 27.3 du 14 décembre et restent en test.",
+    "Siri Recap et Live Rewind sont absentes de la version 27.3.",
     0,
     ""
    ],
    [
     "one",
-    "Live Rewind affiche les 15 dernières secondes après une double pression sur la couronne.",
-    1,
+    "44 pays africains avec une loi, 37 autorités en activité (avril 2026).",
+    2,
+    "Les décomptes varient de 44 à 49 selon les sources et les dates."
+   ],
+   [
+    "one",
+    "Première condamnation pénale en Ouganda en juillet 2025.",
+    3,
+    ""
+   ],
+   [
+    "ok",
+    "Loi ivoirienne n° 2013-450, appliquée par l’ARTCI.",
+    4,
+    ""
+   ],
+   [
+    "ok",
+    "Intron : haoussa, swahili, yoruba et wolof.",
+    6,
     ""
    ],
    [
     "one",
-    "Au moins un procureur général d’État américain examine ces fonctions.",
-    1,
-    "L’État n’est pas nommé dans la page lue."
-   ],
-   [
-    "one",
-    "Quatre langues ajoutées ; le français était déjà pris en charge.",
-    0,
-    ""
-   ],
-   [
-    "one",
-    "Passage sur l’Afrique et conseils d’usage.",
+    "Conseils d’usage.",
     null,
-    "Analyse de la rédaction. Faites préciser la loi ivoirienne si vous voulez aller plus loin."
+    "Analyse de la rédaction."
    ]
   ],
-  "text": "Apple a publié le 14 décembre 2026 sa mise à jour 27.3 sans deux fonctions attendues : Siri Recap et Live Rewind. Ces outils, qui transcrivent les conversations captées par l’Apple Watch, restent en version de test. L’entreprise veut les améliorer et tenir compte des retours reçus, [indique TechCrunch](https://techcrunch.com/2026/12/14/apple-says-siri-recap-and-live-rewind-wont-ship-with-its-latest-software-update/). Aucune date de sortie n’est annoncée.\n\n## Deux outils qui écoutent\n\nPrésentées en septembre, les deux fonctions n’ont pas le même usage.\n\n- **Live Rewind** affiche la transcription des 15 dernières secondes d’une conversation, après une double pression sur la couronne de la montre.\n- **Siri Recap** travaille en arrière-plan. Elle suit les échanges de la journée, puis en tire un résumé avec les points importants.\n\nToutes deux sont désactivées par défaut : c’est l’utilisateur qui choisit de s’en servir.\n\n## La vie privée au centre des critiques\n\nC’est surtout l’écoute continue qui inquiète. La personne qui porte la montre a donné son accord, mais pas forcément celles qui parlent à côté d’elle.\n\nLa différence entre les deux outils compte. Live Rewind émet un son, même en mode silencieux, et affiche un signal visible à l’écran. Siri Recap ne prévient pas l’entourage de la même façon, [relève MacRumors](https://www.macrumors.com/2026/12/14/apple-watch-siri-recap-delayed/).\n\nAux États-Unis, au moins un procureur général d’État examine si ces fonctions respectent les règles locales sur l’enregistrement des conversations, selon la même source.\n\nApple met en avant ses protections. Le groupe affirme ne créer ni conserver aucun fichier audio, traiter le son dans une zone isolée de la puce de la montre et ne pas identifier les personnes qui parlent. Les résumés écrits peuvent être supprimés.\n\n## Ce que la mise à jour apporte quand même\n\nLa version 27.3 renforce l’assistant dans les applications d’Apple, dont Calendrier, Messages, Mail, Photos, Plans et Santé. On peut par exemple lui demander de trier les photos d’un voyage ou de ranger des e-mails dans un dossier.\n\nQuatre langues s’ajoutent : le chinois traditionnel, le norvégien, le turc et le vietnamien. Le français était déjà pris en charge. Les langues africaines ne figurent pas dans la liste publiée par TechCrunch.\n\n## Pourquoi cela nous concerne\n\nLe débat ne s’arrête pas aux États-Unis. Des montres, des lunettes et des applications capables d’enregistrer une réunion arrivent aussi dans les bureaux, les écoles et les cabinets du continent. Plusieurs pays africains ont une loi sur les données personnelles, et la question du consentement des personnes enregistrées s’y pose également.\n\nAvant d’utiliser ce type d’outil, quel que soit le fabricant, quelques réflexes évitent bien des problèmes :\n\n- prévenir les participants et obtenir leur accord ;\n- désactiver l’écoute pendant les échanges confidentiels ;\n- vérifier où sont conservés les textes et comment les effacer ;\n- consulter les règles de son pays et de son entreprise.\n\nApple n’abandonne pas le projet : les deux fonctions restent accessibles aux testeurs et doivent être proposées plus largement ensuite. Reste à savoir si la prochaine version avertira mieux les personnes autour de la montre."
+  "text": "Peut-on laisser une montre écouter ses collègues à Abidjan, Nairobi ou Lagos ? La question devient concrète avec Siri Recap et Live Rewind, deux fonctions de l’Apple Watch qui transcrivent les conversations. Apple vient d’en reporter la sortie, le 14 décembre, pour les améliorer et tenir compte des retours reçus, [indique TechCrunch](https://techcrunch.com/2026/12/14/apple-says-siri-recap-and-live-rewind-wont-ship-with-its-latest-software-update/). Ce délai donne aux utilisateurs et aux entreprises d’Afrique le temps de se préparer.\n\n## Ce que font ces outils\n\nLive Rewind affiche la transcription des 15 dernières secondes, après une double pression sur la couronne de la montre. Siri Recap va plus loin : elle suit les échanges de la journée en arrière-plan et en tire un résumé.\n\nLes deux fonctions sont facultatives. Mais la personne qui porte la montre donne son accord, pas celles qui parlent autour d’elle. Live Rewind émet un son pour les avertir, alors que Siri Recap ne le fait pas de la même manière, [relève MacRumors](https://www.macrumors.com/2026/12/14/apple-watch-siri-recap-delayed/). Aux États-Unis, au moins un procureur général d’État examine la conformité de ces fonctions.\n\nApple affirme ne conserver aucun fichier audio et ne pas identifier les personnes enregistrées.\n\n## En Afrique, la loi existe déjà\n\nLe continent n’est pas un terrain vide. En avril 2026, 44 pays africains avaient adopté une loi sur les données personnelles et 37 disposaient d’une autorité en activité, [selon le centre CIPIT de l’université Strathmore](https://cipit.strathmore.edu/ai_dashboard/data-governance-across-africa-mapping-of-data-protection-laws/), au Kenya.\n\nLes sanctions ne sont plus théoriques. L’Ouganda a prononcé en juillet 2025 sa première condamnation pénale dans ce domaine, [rapporte WeeTracker](https://weetracker.com/2026/04/30/africa-data-protection-enforcement/).\n\n## Le cas de la Côte d’Ivoire\n\nLa loi ivoirienne n° 2013-450 encadre les données personnelles depuis juin 2013. L’ARTCI, qui veille à son application, rappelle régulièrement que chacun peut [accepter ou refuser l’usage de ses données](https://fr.allafrica.com/stories/202601290702.html).\n\nLe Code pénal va plus loin : enregistrer les paroles privées ou confidentielles d’une personne sans son accord peut constituer une infraction, même quand on participe à la conversation. La peine prévue va de six mois à un an de prison, avec une amende de 500 000 à 1 million de francs CFA, [d’après le site spécialisé Recording Law](https://www.recordinglaw.com/fr/world-laws/world-recording-laws/ivory-coast-recording-laws/). Si l’enregistrement se fait ouvertement et que la personne ne s’y oppose pas, son accord est présumé.\n\nUne montre qui transcrit sans enregistrer le son entre-t-elle dans ce cadre ? Aucun texte consulté ne tranche ce point. Pour un usage professionnel, l’avis d’un juriste s’impose.\n\n## Des outils qui ne parlent pas encore nos langues\n\nAutre limite pour le continent : la langue. La mise à jour 27.3 ajoute à Siri le chinois traditionnel, le norvégien, le turc et le vietnamien. Le français était déjà disponible, mais aucune langue africaine ne figure dans la liste publiée par TechCrunch.\n\nDes entreprises africaines avancent sur ce terrain. La startup nigériane Intron a étendu en mars son système de reconnaissance vocale au haoussa, au swahili, au yoruba ou encore au wolof, [selon TechCabal](https://techcabal.com/2026/03/05/intron-expands-sahara-to-57-languages/). Elle travaille aussi sur {{intron-reconnaissance-vocale-accents-africains|les accents africains}}, souvent mal compris par les grands assistants.\n\n## Les bons réflexes, dès maintenant\n\nCes conseils valent pour toute application qui transcrit une réunion, sur montre, téléphone ou ordinateur.\n\n- Prévenir les participants avant de commencer et obtenir leur accord.\n- Couper l’écoute pendant un entretien médical, juridique, bancaire ou disciplinaire.\n- Vérifier dans quel pays les textes sont conservés et comment les effacer.\n- Écrire une règle simple dans l’entreprise, l’école ou l’administration.\n\nLe report d’Apple ne durera qu’un temps. Les organisations africaines qui fixent leurs règles aujourd’hui éviteront de les improviser après un incident."
  },
  {
   "slug": "neuralwatt-inference-ia-electricite",
-  "title": "IA et électricité : Neuralwatt promet de doubler la capacité des centres de données",
-  "chapo": "La startup américaine ajuste la puissance des processeurs toutes les 100 millisecondes. Ses premiers résultats sont encourageants, mais le doublement reste une estimation maison.",
+  "title": "Centres de données : l’Afrique peut-elle faire plus d’IA avec la même électricité ?",
+  "chapo": "Le continent ne pèse que 0,6 % de la capacité mondiale et manque de courant. Le logiciel de la startup Neuralwatt ouvre une piste, encore à prouver.",
   "rub": "innovations",
   "sub": "Solutions numériques",
   "theme": "energie",
-  "region": "Amériques",
-  "country": "États-Unis",
+  "region": "Afrique",
+  "country": "",
   "tags": [
-   "Neuralwatt",
    "Centres de données",
-   "Énergie",
+   "Énergie en Afrique",
    "Intelligence artificielle",
-   "Inférence"
+   "Cassava Technologies",
+   "Neuralwatt"
   ],
-  "seo": "Neuralwatt veut doubler la capacité IA des data centers",
-  "desc": "Neuralwatt dit pouvoir doubler la capacité d’inférence IA sans électricité en plus. Fonctionnement, résultats, limites et intérêt pour l’Afrique.",
+  "seo": "Centres de données en Afrique : plus d’IA, même courant ?",
+  "desc": "Avec 0,6 % de la capacité mondiale et peu d’électricité, l’Afrique peut-elle gagner à des logiciels comme Neuralwatt ? Promesses et limites.",
   "src": [
    [
     "TechCrunch",
     "https://techcrunch.com/2026/12/15/neuralwatt-says-it-can-double-inference-capacity-without-new-power-plants-heres-how/"
    ],
    [
-    "TokenPost",
-    "https://www.tokenpost.com/news/technology/75459"
+    "BusinessDay, rapport de l’Africa Data Centres Association",
+    "https://businessday.ng/technology/article/africas-ai-ambition-runs-into-a-hardware-problem/"
+   ],
+   [
+    "BusinessDay, énergie et calcul",
+    "https://businessday.ng/technology/article/africas-ai-ambition-hits-an-expensive-reality-of-compute-power-compliance/"
+   ],
+   [
+    "Kilwa",
+    "https://www.kilwa.io/insights/kilwa-atlas-01"
+   ],
+   [
+    "Avoda Group",
+    "https://avodagroup.org/ai-data-centers-power-east-africa/"
    ],
    [
     "Crusoe",
     "https://www.crusoe.ai/resources/blog/neuralwatt-increases-ai-inference-throughput-by-33-on-crusoe-cloud"
-   ],
-   [
-    "Agence internationale de l’énergie",
-    "https://www.iea.org/reports/energy-and-ai/executive-summary"
-   ],
-   [
-    "African Review",
-    "https://africanreview.com/energy/ai-data-centres-to-drive-africa-s-power-demand"
    ]
   ],
   "chk": [
    [
-    "one",
-    "Nom du directeur technique : Scott Chamberlin.",
-    null,
-    "L’entreprise écrit « Chamberlin », TechCrunch écrit « Chamberlain ». L’orthographe de l’entreprise est retenue."
-   ],
-   [
-    "one",
-    "23,3 % d’énergie en moins lors d’un essai, sans ralentissement.",
-    0,
-    "Résultat annoncé par l’entreprise, sans vérification indépendante."
-   ],
-   [
-    "one",
-    "33 % de requêtes en plus sur les serveurs de Crusoe.",
-    2,
-    "Publié par Crusoe, partenaire de l’essai."
-   ],
-   [
     "ok",
-    "945 térawattheures attendus en 2030.",
-    3,
+    "360 mégawatts en service, 0,6 % de la capacité mondiale.",
+    1,
     ""
    ],
    [
-    "one",
-    "Moins d’un kilowattheure par habitant en Afrique en 2024.",
+    "ok",
+    "Campus Microsoft et G42 suspendu au Kenya en mai 2026, faute d’électricité.",
     4,
     ""
    ],
    [
     "one",
-    "Conseil aux opérateurs et intérêt pour l’Afrique.",
+    "Cassava : 3 000 puces Nvidia en service en Afrique du Sud.",
+    4,
+    "Une autre source date la livraison de juin 2025 et la mise en service de mars 2026."
+   ],
+   [
+    "one",
+    "23,3 % d’énergie en moins lors d’un essai.",
+    0,
+    "Résultat annoncé par l’entreprise, sans vérification indépendante."
+   ],
+   [
+    "one",
+    "Intérêt pour les opérateurs africains et questions à poser.",
     null,
-    "Analyse de la rédaction."
+    "Analyse de la rédaction. Un témoignage d’opérateur africain renforcerait l’article."
    ]
   ],
-  "text": "La startup américaine Neuralwatt affirme que les centres de données pourraient traiter deux fois plus de requêtes d’intelligence artificielle sans consommer davantage d’électricité. Son logiciel ajuste en continu la puissance des processeurs graphiques. L’estimation, [publiée par TechCrunch le 15 décembre 2026](https://techcrunch.com/2026/12/15/neuralwatt-says-it-can-double-inference-capacity-without-new-power-plants-heres-how/), vient de l’entreprise et n’a pas été confirmée par un tiers.\n\n## Régler la puissance dix fois par seconde\n\nLe produit vise l’inférence, c’est-à-dire le moment où un modèle déjà entraîné répond à une demande, comme une question posée à un assistant.\n\nCette activité est irrégulière : des pics, puis des creux. Le logiciel, appelé Optimize, modifie la puissance des puces toutes les 100 millisecondes. Il la réduit quand la charge le permet, tout en respectant le délai de réponse promis au client. L’idée de départ est qu’une puce poussée à fond n’est pas forcément à son meilleur rendement.\n\nDeux autres outils complètent l’offre. Deploy aide à installer le système dans un centre existant. Cloud oriente les requêtes vers les sites capables de les traiter avec le moins d’énergie.\n\n## Des résultats à lire avec prudence\n\nNeuralwatt met en avant un essai mené avec la société Mercury Computing et un grand fournisseur d’électricité américain, dont le nom n’est pas donné. Les serveurs testés auraient consommé 23,3 % d’énergie en moins, sans ralentir le service, [selon les chiffres repris par TokenPost](https://www.tokenpost.com/news/technology/75459).\n\nUn test plus ancien va dans le même sens. Sur des serveurs de l’hébergeur Crusoe, la startup avait annoncé [33 % de requêtes traitées en plus](https://www.crusoe.ai/resources/blog/neuralwatt-increases-ai-inference-throughput-by-33-on-crusoe-cloud), avec un pic de consommation plus bas.\n\nCes gains sont importants, mais ils restent loin d’un doublement. Celui-ci suppose une adoption dans l’ensemble des centres qui font de l’inférence. La durée de l’essai, le nombre de serveurs et la méthode de mesure ne sont pas détaillés.\n\n## Une équipe issue de Microsoft\n\nL’entreprise a été fondée par Chad Gibson, son directeur général, et Scott Chamberlin, son directeur technique, tous deux passés par Microsoft. Elle a réuni 7 millions de dollars en amorçage, dans un tour mené par Blue Bear Capital.\n\nSelon Scott Chamberlin, Meta et Microsoft travaillent sur des approches comparables. Neuralwatt veut proposer ce type d’outil aux opérateurs qui n’ont pas les moyens des géants du secteur.\n\n## L’électricité, vraie limite de l’IA\n\nLe sujet est sérieux. L’Agence internationale de l’énergie estime que les centres de données ont consommé environ 415 térawattheures en 2024, soit près de 1,5 % de l’électricité mondiale. Elle [prévoit environ 945 térawattheures en 2030](https://www.iea.org/reports/energy-and-ai/executive-summary).\n\nL’Afrique pèse encore très peu dans ce total : moins d’un kilowattheure par habitant en 2024, et un peu moins de deux attendus en 2030, [d’après la même agence](https://africanreview.com/energy/ai-data-centres-to-drive-africa-s-power-demand).\n\n## Quel intérêt pour l’Afrique ?\n\nLes projets se multiplient pourtant, du {{cameroun-cybastion-data-center-ia-75-millions|centre dédié à l’IA annoncé au Cameroun}} aux {{egypte-dixieme-licence-data-center-2026|licences accordées en Égypte}}. Là où le réseau est fragile ou l’électricité chère, traiter plus de demandes avec la même puissance compte autant que construire.\n\nAvant de s’équiper, un opérateur devrait toutefois exiger un essai sur ses propres serveurs, avec une mesure indépendante de la consommation et des temps de réponse. Les promesses de Neuralwatt sont intéressantes ; il leur manque encore cette preuve."
+  "text": "L’Afrique ne dispose que de 0,6 % de la capacité mondiale des centres de données, et l’électricité y manque déjà. Une startup américaine, Neuralwatt, affirme qu’un logiciel permettrait de traiter deux fois plus de requêtes d’intelligence artificielle sans consommer davantage. Si la promesse se vérifie, c’est sur le continent qu’elle pourrait compter le plus.\n\n## L’électricité avant les puces\n\nLa capacité africaine en service atteint environ 360 mégawatts, d’après le rapport 2026 de l’Africa Data Centres Association, [cité par BusinessDay](https://businessday.ng/technology/article/africas-ai-ambition-runs-into-a-hardware-problem/). Quelque 238 mégawatts sont en construction et 656 en projet. Cela suffirait seulement à conserver la même part mondiale.\n\nLe premier obstacle n’est pas toujours le matériel. [Pour BusinessDay](https://businessday.ng/technology/article/africas-ai-ambition-hits-an-expensive-reality-of-compute-power-compliance/), la principale contrainte pourrait être l’énergie. Au Kenya, un campus d’un milliard de dollars porté par Microsoft et G42 a été suspendu en mai 2026 pour cette raison, [selon Kilwa](https://www.kilwa.io/insights/kilwa-atlas-01). Le projet pouvait demander jusqu’à un gigawatt, soit environ un tiers de la capacité installée du pays, [précise le groupe Avoda](https://avodagroup.org/ai-data-centers-power-east-africa/).\n\nDans ce contexte, chaque mégawatt mieux utilisé compte.\n\n## Ce que propose Neuralwatt\n\nLe logiciel vise l’inférence, c’est-à-dire le moment où une IA déjà entraînée répond à une question. Cette activité alterne des pics et des creux. L’outil, nommé Optimize, règle la puissance des processeurs toutes les 100 millisecondes et la réduit quand la demande baisse, sans dépasser le délai de réponse promis, [explique TechCrunch](https://techcrunch.com/2026/12/15/neuralwatt-says-it-can-double-inference-capacity-without-new-power-plants-heres-how/).\n\nLors d’un essai mené avec Mercury Computing et un fournisseur d’électricité américain, les serveurs auraient consommé 23,3 % d’énergie en moins. Un test plus ancien, chez l’hébergeur Crusoe, annonçait [33 % de requêtes traitées en plus](https://www.crusoe.ai/resources/blog/neuralwatt-increases-ai-inference-throughput-by-33-on-crusoe-cloud).\n\nOn reste loin d’un doublement. Cette estimation vient de l’entreprise, suppose une adoption générale et n’a pas été confirmée par un tiers. La durée et la taille de l’essai ne sont pas précisées. Aucun test en Afrique n’est mentionné dans les sources consultées.\n\n## Qui pourrait en profiter sur le continent ?\n\nLes premiers concernés sont les opérateurs qui font tourner des processeurs graphiques. Cassava Technologies a mis en service en mars 2026, en Afrique du Sud, un centre équipé de 3 000 puces Nvidia, et prévoit d’en installer au Kenya, au Nigeria, en Égypte et au Maroc, d’après Avoda.\n\nLe Cameroun attend aussi {{cameroun-cybastion-data-center-ia-75-millions|un centre consacré à l’IA}}, et l’Égypte multiplie {{egypte-dixieme-licence-data-center-2026|les licences de centres de données}}.\n\nPour ces acteurs, l’intérêt serait double : servir plus de clients avec le même raccordement, et réduire une facture alourdie par les groupes électrogènes là où le réseau est instable. Les startups africaines pourraient alors louer du calcul plus près de leurs utilisateurs.\n\n## Cinq questions avant de signer\n\nUn opérateur africain ne devrait pas acheter une promesse mesurée ailleurs. Voici ce qu’il peut demander :\n\n- un essai sur ses propres serveurs, avec ses propres clients ;\n- une mesure indépendante de la consommation et des temps de réponse ;\n- le comportement du logiciel en cas de coupure ou de baisse de tension ;\n- les effets de la chaleur et de la climatisation sur les gains annoncés ;\n- la formation d’une équipe locale capable de le faire fonctionner.\n\nLa sobriété ne remplacera ni les centrales ni les réseaux. Mais pour un continent qui veut héberger sa propre intelligence artificielle, mieux employer l’électricité disponible est un levier immédiat."
  }
 ]

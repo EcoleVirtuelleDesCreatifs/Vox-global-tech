@@ -17,4 +17,12 @@ class Language
 
         return $en > $fr;
     }
+
+    /** Le texte parle-t-il du continent, d'un pays ou d'une grande ville d'Afrique ? */
+    public static function mentionsAfrica(?string $text): bool
+    {
+        $t = strtolower(\Illuminate\Support\Str::ascii((string) $text));
+
+        return (bool) preg_match('/\b(afri[ckq]\w*|panafri\w*|maghreb|sahel|cedeao|ecowas|uemoa|cemac|alger\w*|angol\w*|benin\w*|botswana|burkin\w*|burundi\w*|camero\w*|cap[- ]vert|centrafri\w*|comor\w*|congo\w*|cote d.ivoire|ivoir\w*|ivory coast|djibouti\w*|egypt\w*|erythre\w*|eritrea\w*|eswatini|ethiop\w*|gabon\w*|gambi\w*|ghan\w*|guine\w*|kenya\w*|kenyan\w*|lesotho|liberi\w*|liby\w*|libya\w*|madagascar|malgache\w*|malawi\w*|mali|malien\w*|maroc\w*|morocc\w*|maurice|mauriti\w*|mauritan\w*|mozambi\w*|namibi\w*|niger|nigerien\w*|nigeria\w*|ougand\w*|ugand\w*|rwand\w*|senegal\w*|seychell\w*|sierra leone\w*|somali\w*|soudan\w*|sudan\w*|tanzani\w*|tchad\w*|chadian|togo\w*|tunisi\w*|zambi\w*|zimbabw\w*|abidjan|dakar|lagos|nairobi|kigali|accra|bamako|ouagadougou|lome|cotonou|douala|yaounde|libreville|kinshasa|casablanca|rabat|tunis|cairo|johannesburg|cape town|abuja|kampala|addis\w*)\b/', $t);
+    }
 }

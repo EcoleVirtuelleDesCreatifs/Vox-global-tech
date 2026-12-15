@@ -248,4 +248,24 @@ class DeskTest extends TestCase
         $this->post('/admin/articles', $en)->assertSessionHasErrors('text');
         $this->post('/admin/articles', ['action' => 'save'] + $en)->assertSessionHasNoErrors();
     }
+
+    public function test_african_angle_is_the_rule(): void
+    {
+        $L = \App\Support\Language::class;
+        foreach (['Pour l’Afrique', 'Au Bénin, iYara réunit', 'A Lagos startup', 'L’Égypte délivre', 'Kenyan fintech', 'En Côte d’Ivoire'] as $x) $this->assertTrue($L::mentionsAfrica($x), $x);
+        foreach (['Apple says Siri Recap', 'Une startup américaine', 'Le nouveau maillage du réseau'] as $x) $this->assertFalse($L::mentionsAfrica($x), $x);
+        $this->seed(\Database\Seeders\EditorialSeeder::class);
+        foreach (['000800_add_first_desk_drafts', '000900_african_angle_for_desk_drafts'] as $m) (require database_path('migrations/2026_12_15_'.$m.'.php'))->up();
+        $topics = NewsTopic::with('article')->whereNotNull('article_id')->get();
+        $this->assertCount(3, $topics);
+        foreach ($topics as $t) {
+            $a = $t->article;
+            $this->assertSame('brouillon', $a->status);
+            $this->assertTrue($t->needsReview());
+            $this->assertTrue($L::mentionsAfrica($a->title) && $L::mentionsAfrica(mb_substr($a->plainText(), 0, 300)), $a->title);
+            $this->assertFalse($L::isEnglish($a->bodyToText()));
+            $this->assertStringNotContainsString('{{', $a->bodyToText());
+            $this->assertLessThanOrEqual(60, mb_strlen($a->seo_title));
+        }
+    }
 }
