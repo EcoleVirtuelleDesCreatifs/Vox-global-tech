@@ -144,6 +144,33 @@
     sync();
   });
 
+  /* ---------- Dossiers : recherche et ajout d'articles ---------- */
+  var pd = document.getElementById("pick-data");
+  if (pd) {
+    var norm = function (s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+    var all = JSON.parse(pd.textContent).map(function (a) { return { id: String(a[0]), t: a[1], n: norm(a[1]) }; });
+    $$("[data-pick]").forEach(function (f) {
+      var input = $("[data-pick-search]", f), res = $("[data-pick-results]", f), ul = $("[data-pick-list]", f);
+      var find = function () {
+        var q = norm(input.value.trim()).split(/\s+/).filter(Boolean), used = $$('input[name="articles[]"]', ul).map(function (i) { return i.value; });
+        res.innerHTML = ""; res.hidden = !q.length; if (!q.length) return;
+        all.filter(function (a) { return used.indexOf(a.id) < 0 && q.every(function (w) { return a.n.indexOf(w) >= 0; }); }).slice(0, 8).forEach(function (a) {
+          var b = document.createElement("button"); b.type = "button"; b.textContent = a.t;
+          b.addEventListener("click", function () {
+            var li = document.createElement("li"), h = document.createElement("input"), s = document.createElement("span"), x = document.createElement("button");
+            h.type = "hidden"; h.name = "articles[]"; h.value = a.id; s.textContent = a.t; x.type = "button"; x.className = "mini-btn"; x.setAttribute("data-pick-remove", ""); x.setAttribute("aria-label", "Retirer " + a.t); x.textContent = "Retirer";
+            li.append(h, s, x); ul.appendChild(li); input.value = ""; find(); input.focus();
+          });
+          res.appendChild(b);
+        });
+        if (!res.children.length) { var p = document.createElement("p"); p.textContent = "Aucun article trouvé."; res.appendChild(p); }
+      };
+      input.addEventListener("input", find);
+      input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var b = $("button", res); if (b) b.click(); } if (e.key === "Escape") { input.value = ""; find(); } });
+      ul.addEventListener("click", function (e) { var b = e.target.closest("[data-pick-remove]"); if (b) { b.closest("li").remove(); input.focus(); } });
+    });
+  }
+
   /* ---------- Compteurs de caractères et miroirs ---------- */
   $$("[data-counter]").forEach(function (i) {
     var max = +i.getAttribute("data-counter"), out = i.id ? $('.char-c[data-for="' + i.id + '"]') : null;
@@ -208,11 +235,13 @@
     if (rs) { rs.addEventListener("change", function () { subs(false); }); subs(true); }
     // Couverture : aperçu immédiat
     var cp = $("[data-cover-prev]", ed), ci = $("[data-cover-input]", ed), cs = $('select[name="cover_id"]', ed);
-    var setCover = function (url) { if (!cp) return; cp.style.backgroundImage = url ? "url('" + url + "')" : ""; cp.innerHTML = url ? "" : "<span>Visuel graphique automatique</span>"; };
+    var setCover = function (url) { if (!cp) return; cp.style.backgroundImage = url ? "url('" + url + "')" : ""; var bx = $("[data-cover-box]", ed), lb = $("[data-cover-label]", ed), rc = $('input[name="remove_cover"]', ed); if (bx) bx.classList.toggle("has", !!url); if (lb) lb.textContent = url ? "Changer l’image" : "Ajouter une image de couverture"; if (rc) rc.checked = !url; };
+    var cx = $("[data-cover-remove]", ed);
+    if (cx) cx.addEventListener("click", function () { if (ci) ci.value = ""; if (cs) cs.value = ""; setCover(""); dirty = true; });
     if (ci) ci.addEventListener("change", function () {
       var f = ci.files && ci.files[0];
       if (!f) return;
-      if (f.size > 8 * 1024 * 1024) { toast("Image trop lourde (8 Mo maximum)."); ci.value = ""; return; }
+      if (f.size > 6 * 1024 * 1024) { toast("Image trop lourde (6 Mo maximum)."); ci.value = ""; return; }
       var r = new FileReader(); r.onload = function () { setCover(r.result); }; r.readAsDataURL(f);
       if (cs) cs.value = "";
     });

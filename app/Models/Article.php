@@ -203,6 +203,17 @@ class Article extends Model
         return Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'max_nesting_level' => 20]);
     }
 
+    /** HTML affiché dans l'éditeur visuel (reconverti en texte par public/assets/js/editor.js). */
+    public static function editorHtml(string $text): string
+    {
+        return implode("\n", array_map(fn ($b) => match (true) {
+            ! empty($b['h']) => '<h2>'.e($b['h']).'</h2>',
+            ! empty($b['q']) => '<blockquote>'.e($b['q'].(! empty($b['who']) ? ' — '.$b['who'] : '')).'</blockquote>',
+            ! empty($b['qa']) => '<div class="qa"><p class="q">'.e($b['qa'][0]).'</p><p class="a">'.e($b['qa'][1]).'</p></div>',
+            default => trim(self::renderText($b['p'] ?? '')),
+        }, self::textToBody($text)));
+    }
+
     public static function textToBody(string $text): array
     {
         $chunks = preg_split("/\R\s*\R/u", trim(str_replace("\r", '', $text))) ?: [];

@@ -26,9 +26,13 @@ class MediaController extends Controller
     {
         $r->validate(['files' => 'required|array|max:20', 'files.*' => 'file|max:10240|mimes:jpg,jpeg,png,webp,gif,avif,pdf'],
             ['files.*.mimes' => 'Formats acceptés : images (jpg, png, webp, gif, avif) et PDF.', 'files.*.max' => '10 Mo maximum par fichier.']);
-        $n = 0;
-        foreach ($r->file('files') as $f) { $up->store($f, $r->user()); $n++; }
+        $added = array_map(fn ($f) => $up->store($f, $r->user()), array_values($r->file('files')));
+        $n = count($added);
         ActivityLog::record('a ajouté '.$n.' fichier(s) à la médiathèque');
+
+        if ($r->expectsJson()) { // image insérée depuis l'éditeur d'article
+            return response()->json(['files' => array_map(fn ($m) => ['id' => $m->id, 'url' => $m->url(), 'name' => $m->name], $added)]);
+        }
 
         return back()->with('ok', $n.' fichier(s) ajouté(s).');
     }

@@ -25,5 +25,15 @@ class Media extends Model
         return $this->path ? Storage::disk('public')->url($this->path) : null;
     }
 
+    /** Plus petite version disponible, pour les vignettes. */
+    public function thumb(): ?string
+    {
+        $variants = $this->variants ?? [];
+        ksort($variants);
+        $path = reset($variants) ?: $this->path;
+
+        return $path ? Storage::disk('public')->url($path) : null;
+    }
+
     public function isImage(): bool { return $this->type === 'Image'; }
 }

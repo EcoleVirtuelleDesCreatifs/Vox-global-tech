@@ -5,58 +5,74 @@
   $st = $a->exists ? $a->effectiveStatus() : 'brouillon';
   $canPublish = auth()->user()->canDo('publish');
   $text = old('text', $a->bodyToText());
+  $cover = $a->cover?->url();
+  $tool = fn ($cmd, $label, $svg) => '<button type="button" class="ae-t" data-write-command="'.$cmd.'" title="'.e($label).'" aria-label="'.e($label).'"><svg viewBox="0 0 24 24" aria-hidden="true">'.$svg.'</svg></button>';
+  $inSettings = $errors->any() && ! $errors->hasAny(['title', 'chapo', 'text', 'cover_file']);
 @endphp
-<form method="POST" action="{{ $a->exists ? route('admin.articles.update', $a->id) : route('admin.articles.store') }}" enctype="multipart/form-data" novalidate data-editor data-siteurl="{{ url('/article') }}">
+<form class="ae" method="POST" action="{{ $a->exists ? route('admin.articles.update', $a->id) : route('admin.articles.store') }}" enctype="multipart/form-data" novalidate data-editor data-siteurl="{{ url('/article') }}">
   @csrf @if ($a->exists) @method('PUT') @endif
-  <div class="adm-head"><div><a href="{{ route('admin.articles') }}" class="muted">← Tous les articles</a><h1>{{ $a->exists ? 'Modifier l’article' : 'Nouvel article' }}</h1></div>
-    <div class="d-flex gap-2 flex-wrap">
-      @if ($a->exists)<a class="btn btn-ghost" href="{{ $a->url() }}" target="_blank">Aperçu</a>@endif
-      <button class="btn btn-ghost" type="submit" name="action" value="save">Enregistrer</button>
-      @if ($canPublish)
-        @if ($st !== 'brouillon')<button class="btn btn-ghost" type="submit" name="action" value="unpublish">Repasser en brouillon</button>@endif
-        <button class="btn btn-red" type="submit" name="action" value="publish">{{ $st === 'publié' ? 'Mettre à jour' : 'Publier' }}</button>
-      @endif
-    </div></div>
-  <div class="editor">
-    <div class="panel d-grid gap-3">
-      <div><label class="form-label" for="e-t">Titre</label><input id="e-t" name="title" class="form-control form-control-lg {{ $errors->has('title') ? 'is-bad' : '' }}" value="{{ old('title', $a->title) }}" required maxlength="200">@error('title')<div class="field-err">{{ $message }}</div>@enderror</div>
-      <div><label class="form-label" for="e-c">Chapeau</label><textarea id="e-c" name="chapo" rows="2" class="form-control {{ $errors->has('chapo') ? 'is-bad' : '' }}" maxlength="600">{{ old('chapo', $a->chapo) }}</textarea>@error('chapo')<div class="field-err">{{ $message }}</div>@enderror</div>
-      <div><label class="form-label" for="e-x">Contenu</label>
-        <div class="writing-editor" data-writing-editor data-preview-url="{{ route('admin.articles.preview') }}" data-draft-key="vox.editor.{{ auth()->id() }}.{{ $a->id ?: 'nouveau' }}">
-          <div class="writing-tools" role="group" aria-label="Mise en forme du contenu">
-            @foreach (['bold' => 'Gras', 'italic' => 'Italique', 'heading' => 'Intertitre', 'quote' => 'Citation', 'list' => 'Liste', 'numbered' => 'Liste numérotée', 'link' => 'Lien', 'image' => 'Image', 'table' => 'Tableau', 'rule' => 'Séparation', 'undo' => 'Annuler', 'redo' => 'Rétablir', 'replace' => 'Rechercher / remplacer', 'preview' => 'Aperçu', 'fullscreen' => 'Plein écran', 'restore' => 'Restaurer la copie locale'] as $cmd => $label)
-              <button type="button" class="btn btn-ghost btn-sm" data-write-command="{{ $cmd }}" @if ($cmd === 'preview') aria-pressed="false" @endif>{{ $label }}</button>
-            @endforeach
-          </div>
-          <p class="note px-3 mb-2">Sélectionnez du texte, puis utilisez les boutons. L’aperçu montre la mise en forme. Les phrases courtes et les mots courants facilitent la lecture.</p>
-          <div class="writing-columns">
-            <textarea id="e-x" name="text" rows="20" maxlength="100000" class="form-control mono {{ $errors->has('text') ? 'is-bad' : '' }}" data-words="e-wc">{{ $text }}</textarea>
-            <div class="writing-preview prose" data-writing-preview role="region" aria-label="Aperçu du contenu" hidden></div>
-          </div>
-          <p class="note px-3 py-2 mb-0" data-writing-status role="status">Ctrl/Cmd + B : gras · Ctrl/Cmd + I : italique · Ctrl/Cmd + S : enregistrer. La copie locale ne remplace pas l’enregistrement sur le site.</p>
-        </div>
-        <script src="{{ asset('assets/js/editor.js') }}?v={{ filemtime(public_path('assets/js/editor.js')) }}" defer></script>
-        <div class="d-flex justify-content-between">@error('text')<div class="field-err">{{ $message }}</div>@enderror<span class="meta ms-auto"><span id="e-wc">0</span> mots · ~<span data-read>1</span> min de lecture</span></div></div>
-      <div class="fiche-edit">
-        <h2 class="h-sm">Référencement (SEO) et partage</h2>
-        <div class="row g-3">
-          <div class="col-md-6"><label class="form-label" for="e-sl">Adresse de la page</label><input id="e-sl" name="slug" class="form-control" value="{{ old('slug', $a->slug) }}" placeholder="générée depuis le titre" pattern="[a-z0-9-]*">@error('slug')<div class="field-err">{{ $message }}</div>@enderror</div>
-          <div class="col-md-6"><label class="form-label" for="e-st">Titre pour Google</label><input id="e-st" name="seo_title" class="form-control" value="{{ old('seo_title', $a->seo_title) }}" maxlength="70" placeholder="{{ $a->title }}" data-counter="60"><div class="char-c" data-for="e-st">0 / 60</div></div>
-          <div class="col-12"><label class="form-label" for="e-sd">Description pour Google</label><textarea id="e-sd" name="seo_description" rows="2" class="form-control" maxlength="180" placeholder="{{ $a->chapo }}" data-counter="155">{{ old('seo_description', $a->seo_description) }}</textarea><div class="char-c" data-for="e-sd">0 / 155</div></div>
-        </div>
-        <div class="serp" aria-label="Aperçu dans Google"><span class="serp-url">{{ parse_url(config('app.url'), PHP_URL_HOST) }} › article › <span data-serp-url>{{ $a->slug ?: 'nouvel-article' }}</span></span><span class="serp-t"><span data-serp-t>{{ $a->seoTitle() ?: 'Titre de l’article' }}</span> | {{ setting('name') }}</span><span class="serp-d" data-serp-d>{{ $a->seoDescription() ?: 'Description de l’article.' }}</span></div>
-        <p class="note mt-2 mb-0">Généré automatiquement : image de partage 1200×630, données structurées NewsArticle{{ $a->type === 'interview' ? ' + FAQ' : '' }}{{ $a->type === 'factcheck' ? ' + ClaimReview' : '' }}, version Markdown pour les IA, ping IndexNow à la publication.</p>
+  <div class="ae-head">
+    <div class="ae-bar">
+      <a href="{{ route('admin.articles') }}" class="ae-back" aria-label="Tous les articles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Articles</span></a>
+      <span class="status {{ $st === 'publié' ? 'ok' : ($st === 'programmé' ? 'sched' : 'draft') }}">{{ \App\Models\Article::STATUSES[$st] ?? $st }}</span>
+      <span class="ae-state" data-writing-status role="status"></span>
+      <div class="ae-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-settings-toggle aria-expanded="{{ $inSettings ? 'true' : 'false' }}" aria-controls="ae-settings">Réglages</button>
+        @if ($a->exists)<a class="btn btn-ghost btn-sm ae-wide" href="{{ $a->url() }}" target="_blank">Aperçu</a>@endif
+        <button class="btn {{ $canPublish ? 'btn-ghost' : 'btn-red' }} btn-sm" type="submit" name="action" value="save">Enregistrer</button>
+        @if ($canPublish)<button class="btn btn-red btn-sm" type="submit" name="action" value="publish">{{ $st === 'publié' ? 'Mettre à jour' : 'Publier' }}</button>@endif
       </div>
-      <div class="fiche-edit"><label class="form-label" for="e-so">Sources (une par ligne)</label><textarea id="e-so" name="sources_text" rows="3" class="form-control" placeholder="Entretien avec…, rapport…, document…">{{ old('sources_text', implode("\n", $a->sources ?? [])) }}</textarea><p class="note mb-0">Les articles sourcés sont mieux cités par les moteurs de réponse IA.</p></div>
-      <div class="fiche-edit" data-show-type="projet"><h2 class="h-sm">Fiche de l’innovation</h2>
-        <div class="row g-2">@foreach (['statut' => 'Statut', 'porteur' => 'Porteur', 'pays' => 'Pays', 'domaine' => 'Domaine', 'debut' => 'Début', 'licence' => 'Licence'] as $k => $l)<div class="col-sm-6"><label class="form-label" for="fi-{{ $k }}">{{ $l }}</label><input id="fi-{{ $k }}" name="fiche[{{ $k }}]" class="form-control" value="{{ old('fiche.'.$k, $a->fiche[$k] ?? '') }}"></div>@endforeach</div></div>
-      <div class="fiche-edit" data-show-type="factcheck"><h2 class="h-sm">Verdict du fact-check</h2>
-        <div class="row g-2"><div class="col-sm-4"><label class="form-label" for="vd-l">Verdict</label><select id="vd-l" name="verdict[label]" class="form-select"><option value="">—</option>@foreach (['Faux', 'Trompeur', 'Exagéré', 'Imprécis', 'Plutôt vrai', 'Vrai'] as $v)<option @selected(old('verdict.label', $a->verdict['label'] ?? '') === $v)>{{ $v }}</option>@endforeach</select></div>
-          <div class="col-sm-8"><label class="form-label" for="vd-t">Explication</label><input id="vd-t" name="verdict[text]" class="form-control" value="{{ old('verdict.text', $a->verdict['text'] ?? '') }}"></div></div></div>
-      <details class="fiche-edit" @if ($a->startup) open @endif><summary class="h-sm">Fiche startup (facultatif)</summary>
-        <div class="row g-2 mt-1">@foreach (['secteur' => 'Secteur', 'pays' => 'Pays', 'creation' => 'Création', 'stade' => 'Stade', 'equipe' => 'Équipe'] as $k => $l)<div class="col-sm-4"><label class="form-label" for="su-{{ $k }}">{{ $l }}</label><input id="su-{{ $k }}" name="startup[{{ $k }}]" class="form-control" value="{{ old('startup.'.$k, $a->startup[$k] ?? '') }}"></div>@endforeach</div></details>
     </div>
-    <div class="panel d-grid gap-3 align-content-start">
+    <div class="ae-tools" role="toolbar" aria-label="Mise en forme du contenu" aria-controls="e-rich">
+      <select class="ae-style" data-write-style aria-label="Style du paragraphe"><option value="p">Texte</option><option value="h2">Intertitre</option><option value="h3">Sous-titre</option><option value="blockquote">Citation</option></select>
+      <span class="ae-sep"></span>
+      <button type="button" class="ae-t" data-write-command="bold" title="Gras (Ctrl/Cmd + B)" aria-label="Gras"><b>B</b></button>
+      <button type="button" class="ae-t" data-write-command="italic" title="Italique (Ctrl/Cmd + I)" aria-label="Italique"><i>I</i></button>
+      {!! $tool('list', 'Liste à puces', '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>') !!}
+      {!! $tool('numbered', 'Liste numérotée', '<path d="M10 6h11M10 12h11M10 18h11M4 4v4M3 11h2.5L3 14.500h2.500M3 17h2.500v3.500H3"/>') !!}
+      {!! $tool('quote', 'Citation', '<path d="M5 17c2 0 4-2 4-5V7H4v5h3M15 17c2 0 4-2 4-5V7h-5v5h3"/>') !!}
+      <span class="ae-sep"></span>
+      {!! $tool('link', 'Lien (Ctrl/Cmd + K)', '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>') !!}
+      {!! $tool('image', 'Image', '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 4-4 4 4"/>') !!}
+      {!! $tool('table', 'Tableau', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M3 14.500h18M9 5v14M15 5v14"/>') !!}
+      {!! $tool('rule', 'Séparation', '<path d="M4 12h16"/>') !!}
+      <button type="button" class="ae-t ae-txt" data-write-command="qa" data-show-type="interview" title="Ajouter une question et sa réponse">Q/R</button>
+      <span class="ae-sep"></span>
+      {!! $tool('undo', 'Annuler', '<path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/>') !!}
+      {!! $tool('redo', 'Rétablir', '<path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6"/>') !!}
+      <button type="button" class="ae-t ae-txt" data-write-command="source" aria-pressed="false" title="Afficher le texte brut">Texte brut</button>
+      <button type="button" class="ae-t ae-txt" data-write-command="restore" title="Récupérer la dernière copie locale" hidden>Restaurer</button>
+    </div>
+  </div>
+
+  <div class="ae-page">
+    <div class="ae-cover {{ $cover ? 'has' : '' }}" data-cover-box>
+      <div class="cover-prev" data-cover-prev @if ($cover) style="background-image:url('{{ $cover }}')" @endif></div>
+      <input type="file" id="e-cf" name="cover_file" accept="image/*" class="visually-hidden" data-cover-input>
+      <label for="e-cf" class="ae-cover-add"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 4-4 4 4"/></svg><span data-cover-label>{{ $cover ? 'Changer l’image' : 'Ajouter une image de couverture' }}</span></label>
+      <input type="checkbox" id="e-rc" name="remove_cover" value="1" hidden><button type="button" class="ae-cover-x" data-cover-remove aria-label="Retirer la couverture">×</button>
+    </div>
+    @error('cover_file')<div class="field-err">{{ $message }}</div>@enderror
+    <label class="visually-hidden" for="e-t">Titre</label>
+    <textarea id="e-t" name="title" rows="1" class="ae-title" data-grow data-single placeholder="Titre" required maxlength="200">{{ old('title', $a->title) }}</textarea>
+    @error('title')<div class="field-err">{{ $message }}</div>@enderror
+    <label class="visually-hidden" for="e-c">Chapeau</label>
+    <textarea id="e-c" name="chapo" rows="1" class="ae-chapo" data-grow data-single placeholder="Chapeau : résumez l’article en une ou deux phrases" maxlength="600">{{ old('chapo', $a->chapo) }}</textarea>
+    @error('chapo')<div class="field-err">{{ $message }}</div>@enderror
+    <div data-writing-editor data-preview-url="{{ route('admin.articles.preview') }}" data-upload-url="{{ route('admin.media.store') }}" data-draft-key="vox.editor.{{ auth()->id() }}.{{ $a->id ?: 'nouveau' }}">
+      <div id="e-rich" class="ae-body prose" data-writing-rich role="textbox" aria-multiline="true" aria-label="Contenu de l’article" data-placeholder="Écrivez ici…" hidden>{!! \App\Models\Article::editorHtml($text) !!}</div>
+      <label class="visually-hidden" for="e-x">Contenu en texte brut</label>
+      <textarea id="e-x" name="text" rows="20" maxlength="100000" class="ae-source" data-words="e-wc">{{ $text }}</textarea>
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-writing-file hidden>
+    </div>
+    @error('text')<div class="field-err">{{ $message }}</div>@enderror
+    <p class="ae-count"><span id="e-wc">0</span> mots · ~<span data-read>1</span> min de lecture</p>
+  </div>
+
+  <div class="ae-veil" data-settings-close hidden></div>
+  <aside class="ae-settings" id="ae-settings" aria-label="Réglages de l’article" data-settings @if (! $inSettings) hidden @endif>
+    <div class="ae-settings-h"><h2>Réglages</h2><button type="button" class="ae-t" data-settings-close aria-label="Fermer les réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="d-grid gap-3">
       <div><span class="form-label d-block">Statut</span><span class="status {{ $st === 'publié' ? 'ok' : ($st === 'programmé' ? 'sched' : 'draft') }}">{{ \App\Models\Article::STATUSES[$st] ?? $st }}</span>
         @if ($a->exists)<span class="meta ms-2">{{ nf($a->views) }} lectures · {{ $comments }} commentaire(s)</span>@endif
         <p class="note mt-2 mb-0">Avec une date future, « Publier » programme l’article : il paraîtra seul ce jour-là.@unless ($canPublish) Votre rôle permet d’enregistrer des brouillons ; un rédacteur les publiera.@endunless</p></div>
@@ -70,18 +86,34 @@
       <div class="row g-2"><div class="col-6"><label class="form-label" for="e-rg">Région</label><select id="e-rg" name="region" class="form-select">@foreach (\App\Models\Article::REGIONS as $r)<option @selected(old('region', $a->region) === $r)>{{ $r }}</option>@endforeach</select></div><div class="col-6"><label class="form-label" for="e-co">Pays</label><input id="e-co" name="country" class="form-control" value="{{ old('country', $a->country) }}"></div></div>
       <div><label class="form-label" for="e-a">Auteur</label><select id="e-a" name="author_id" class="form-select"><option value="">La rédaction</option>@foreach ($authors as $au)<option value="{{ $au->id }}" @selected(old('author_id', $a->author_id) == $au->id)>{{ $au->name }}</option>@endforeach</select></div>
       <div><label class="form-label" for="e-tg">Mots-clés</label><input id="e-tg" name="tags" class="form-control" value="{{ old('tags', implode(', ', $a->tags ?? [])) }}" placeholder="séparés par des virgules"></div>
-      <div><span class="form-label d-block">Image de couverture</span>
-        <div class="cover-prev" data-cover-prev @if ($a->cover?->url()) style="background-image:url('{{ $a->cover->url() }}')" @endif>@unless ($a->cover?->url())<span>Visuel graphique automatique</span>@endunless</div>
-        <input type="file" name="cover_file" accept="image/*" class="form-control mt-2" data-cover-input aria-label="Téléverser une image de couverture">
-        @if ($media->count())<select name="cover_id" class="form-select mt-2" aria-label="Choisir dans la médiathèque"><option value="">… ou choisir dans la médiathèque</option>@foreach ($media as $m)<option value="{{ $m->id }}" data-url="{{ $m->url() }}" @selected($a->cover_id == $m->id)>{{ $m->name }}</option>@endforeach</select>@endif
-        @if ($a->cover)<p class="note mt-2">{{ $a->cover->width }} × {{ $a->cover->height }} px · {{ ko($a->cover->size) }} · {{ $a->cover->mime }}<br><a href="{{ route('admin.media', ['m' => $a->cover_id]) }}">Modifier le texte alternatif, le crédit et la légende</a></p>@endif
-        @if ($a->cover_id)<div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="e-rc" name="remove_cover" value="1"><label class="form-check-label" for="e-rc">Retirer la couverture</label></div>@endif
-        @error('cover_file')<div class="field-err">{{ $message }}</div>@enderror</div>
+      <div>@if ($media->count())<label class="form-label" for="e-cv">Couverture depuis la médiathèque</label><select id="e-cv" name="cover_id" class="form-select"><option value="">Choisir une image</option>@foreach ($media as $m)<option value="{{ $m->id }}" data-url="{{ $m->url() }}" @selected(old('cover_id', $a->cover_id) == $m->id)>{{ $m->name }}</option>@endforeach</select>@endif
+        @if ($a->cover)<p class="note mt-2 mb-0">{{ $a->cover->width }} × {{ $a->cover->height }} px · {{ ko($a->cover->size) }}<br><a href="{{ route('admin.media', ['m' => $a->cover_id]) }}">Modifier le texte alternatif, le crédit et la légende</a></p>@endif</div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="e-u" name="is_featured" value="1" @checked(old('is_featured', $a->is_featured))><label class="form-check-label" for="e-u">Mettre à la une</label></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="e-sp" name="is_sponsored" value="1" @checked(old('is_sponsored', $a->is_sponsored))><label class="form-check-label" for="e-sp">Contenu sponsorisé (mention « Partenariat »)</label></div>
+      <div class="fiche-edit">
+        <h2 class="h-sm">Référencement (SEO) et partage</h2>
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label" for="e-sl">Adresse de la page</label><input id="e-sl" name="slug" class="form-control" value="{{ old('slug', $a->slug) }}" placeholder="générée depuis le titre" pattern="[a-z0-9-]*">@error('slug')<div class="field-err">{{ $message }}</div>@enderror</div>
+          <div class="col-12"><label class="form-label" for="e-st">Titre pour Google</label><input id="e-st" name="seo_title" class="form-control" value="{{ old('seo_title', $a->seo_title) }}" maxlength="70" placeholder="{{ $a->title }}" data-counter="60"><div class="char-c" data-for="e-st">0 / 60</div></div>
+          <div class="col-12"><label class="form-label" for="e-sd">Description pour Google</label><textarea id="e-sd" name="seo_description" rows="2" class="form-control" maxlength="180" placeholder="{{ $a->chapo }}" data-counter="155">{{ old('seo_description', $a->seo_description) }}</textarea><div class="char-c" data-for="e-sd">0 / 155</div></div>
+        </div>
+        <div class="serp" aria-label="Aperçu dans Google"><span class="serp-url">{{ parse_url(config('app.url'), PHP_URL_HOST) }} › article › <span data-serp-url>{{ $a->slug ?: 'nouvel-article' }}</span></span><span class="serp-t"><span data-serp-t>{{ $a->seoTitle() ?: 'Titre de l’article' }}</span> | {{ setting('name') }}</span><span class="serp-d" data-serp-d>{{ $a->seoDescription() ?: 'Description de l’article.' }}</span></div>
+        <p class="note mt-2 mb-0">Généré automatiquement : image de partage 1200×630, données structurées NewsArticle{{ $a->type === 'interview' ? ' + FAQ' : '' }}{{ $a->type === 'factcheck' ? ' + ClaimReview' : '' }}, version Markdown pour les IA, ping IndexNow à la publication.</p>
+      </div>
+      <div class="fiche-edit"><label class="form-label" for="e-so">Sources (une par ligne)</label><textarea id="e-so" name="sources_text" rows="3" class="form-control" placeholder="Entretien avec…, rapport…, document…">{{ old('sources_text', implode("\n", $a->sources ?? [])) }}</textarea><p class="note mb-0">Les articles sourcés sont mieux cités par les moteurs de réponse IA.</p></div>
+      <div class="fiche-edit" data-show-type="projet"><h2 class="h-sm">Fiche de l’innovation</h2>
+        <div class="row g-2">@foreach (['statut' => 'Statut', 'porteur' => 'Porteur', 'pays' => 'Pays', 'domaine' => 'Domaine', 'debut' => 'Début', 'licence' => 'Licence'] as $k => $l)<div class="col-sm-6"><label class="form-label" for="fi-{{ $k }}">{{ $l }}</label><input id="fi-{{ $k }}" name="fiche[{{ $k }}]" class="form-control" value="{{ old('fiche.'.$k, $a->fiche[$k] ?? '') }}"></div>@endforeach</div></div>
+      <div class="fiche-edit" data-show-type="factcheck"><h2 class="h-sm">Verdict du fact-check</h2>
+        <div class="row g-2"><div class="col-sm-6"><label class="form-label" for="vd-l">Verdict</label><select id="vd-l" name="verdict[label]" class="form-select"><option value="">—</option>@foreach (['Faux', 'Trompeur', 'Exagéré', 'Imprécis', 'Plutôt vrai', 'Vrai'] as $v)<option @selected(old('verdict.label', $a->verdict['label'] ?? '') === $v)>{{ $v }}</option>@endforeach</select></div>
+          <div class="col-12"><label class="form-label" for="vd-t">Explication</label><input id="vd-t" name="verdict[text]" class="form-control" value="{{ old('verdict.text', $a->verdict['text'] ?? '') }}"></div></div></div>
+      <details class="fiche-edit" @if ($a->startup) open @endif><summary class="h-sm">Fiche startup (facultatif)</summary>
+        <div class="row g-2 mt-1">@foreach (['secteur' => 'Secteur', 'pays' => 'Pays', 'creation' => 'Création', 'stade' => 'Stade', 'equipe' => 'Équipe'] as $k => $l)<div class="col-sm-6"><label class="form-label" for="su-{{ $k }}">{{ $l }}</label><input id="su-{{ $k }}" name="startup[{{ $k }}]" class="form-control" value="{{ old('startup.'.$k, $a->startup[$k] ?? '') }}"></div>@endforeach</div></details>
+      @if ($canPublish && $st !== 'brouillon')<button class="btn btn-ghost" type="submit" name="action" value="unpublish">Repasser en brouillon</button>@endif
       @if ($a->exists && (auth()->user()->canDo('edit-others')))<button class="btn btn-ghost danger-t" type="submit" form="del-art" data-confirm="Supprimer définitivement cet article ?">Supprimer l’article</button>@endif
     </div>
-  </div>
+  </aside>
+  <dialog class="ae-dialog" data-writing-dialog aria-labelledby="ae-dl"><label class="form-label" for="ae-di" id="ae-dl"></label><input id="ae-di" class="form-control" type="text" autocomplete="off"><p class="field-err" hidden></p><div class="d-flex gap-2 justify-content-end mt-3"><button type="button" class="btn btn-ghost btn-sm" data-no>Annuler</button><button type="button" class="btn btn-red btn-sm" data-yes>Valider</button></div></dialog>
+  <script src="{{ asset('assets/js/editor.js') }}?v={{ filemtime(public_path('assets/js/editor.js')) }}" defer></script>
 </form>
 @if ($a->exists)<form id="del-art" method="POST" action="{{ route('admin.articles.destroy', $a->id) }}" hidden>@csrf @method('DELETE')</form>@endif
 @endsection

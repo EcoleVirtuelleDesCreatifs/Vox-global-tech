@@ -128,7 +128,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
           @if (!$social)<a href="{{ route('contact') }}">Nous contacter</a>@endif
         </div>
       </div>
-      <div class="foot-bottom"><span>© {{ date('Y') }} {{ setting('name') }} · Révéler les talents. Explorer les innovations. Décrypter la Tech.</span><span><a href="{{ route('sitemap') }}">Plan du site</a> · <a href="{{ route('llms') }}">llms.txt</a></span></div>
+      <div class="foot-bottom"><span>© {{ date('Y') }} {{ setting('name') }} · Révéler les talents. Explorer les innovations. Décrypter la Tech.</span><nav class="foot-links" aria-label="Plan du site"><a href="{{ route('sitemap') }}">Plan du site</a><a href="{{ route('llms') }}">llms.txt</a></nav></div>
     </div>
   </footer>
 

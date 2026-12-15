@@ -138,6 +138,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/rubriques', 'index')->name('rubriques');
             Route::post('/rubriques', 'store')->name('rubriques.store');
             Route::put('/rubriques/{rubrique:id}', 'update')->name('rubriques.update');
+            Route::post('/rubriques/{rubrique:id}/deplacer', 'move')->name('rubriques.move');
             Route::delete('/rubriques/{rubrique:id}', 'destroy')->name('rubriques.destroy');
             Route::post('/thematiques', 'storeTheme')->name('themes.store');
             Route::delete('/thematiques/{theme:id}', 'destroyTheme')->name('themes.destroy');

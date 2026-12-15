@@ -24,7 +24,7 @@ class ArticleController extends Controller
 {
     public function index(Request $r)
     {
-        $q = Article::with(['rubrique', 'author'])
+        $q = Article::with(['rubrique', 'author', 'cover'])
             ->when($r->query('q'), fn ($w, $s) => $w->where(fn ($x) => $x->where('title', 'like', "%$s%")->orWhereHas('author', fn ($a) => $a->where('name', 'like', "%$s%"))))
             ->when($r->query('rubrique'), fn ($w, $s) => $w->where('rubrique_id', $s))
             ->when($r->query('statut'), function ($w, $s) {
@@ -77,7 +77,7 @@ class ArticleController extends Controller
     {
         $data = $r->validate(['text' => 'nullable|string|max:100000']);
 
-        return response()->json(['html' => Article::renderText($data['text'] ?? '')]);
+        return response()->json(['html' => Article::renderText($data['text'] ?? ''), 'editor' => Article::editorHtml($data['text'] ?? '')]);
     }
 
     public function store(Request $r)

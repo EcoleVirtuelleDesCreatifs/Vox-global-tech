@@ -149,4 +149,33 @@ class AuditCorrectionsTest extends TestCase
         $try($guest, 8);
         $try($known, 3);
     }
+
+    public function test_article_list_shows_thumbnails_and_editor_is_visual(): void
+    {
+        $m = \App\Models\Media::create(['name' => 'c.webp', 'path' => 'c.webp', 'type' => 'Image', 'variants' => [960 => 'c-960.webp', 480 => 'c-480.webp']]);
+        $a = Article::published()->latestFirst()->firstOrFail();
+        $a->update(['cover_id' => $m->id, 'body' => Article::textToBody("## Titre\n\nUn **mot** <script>x</script>\n\n> Citation — Awa")]);
+        $this->actingAs($this->admin())->get(route('admin.articles'))->assertOk()->assertSee('c-480.webp');
+        $html = $this->get(route('admin.articles.edit', $a->id))->assertOk()->assertSee('<h2>Titre</h2>', false)->assertSee('<strong>mot</strong>', false)->assertSee('<blockquote>Citation — Awa</blockquote>', false)->getContent();
+        $this->assertStringNotContainsString('<script>x', $html);
+    }
+
+    public function test_image_upload_answers_the_editor_in_json(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->actingAs($this->admin())->post(route('admin.media.store'), ['files' => [UploadedFile::fake()->image('a.jpg', 600, 400)]], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonStructure(['files' => [['id', 'url', 'name']]]);
+    }
+
+    public function test_taxonomy_tabs_and_rubrique_order(): void
+    {
+        $this->actingAs($this->admin());
+        foreach (['', '?onglet=thematiques', '?onglet=dossiers', '?onglet=opportunites', '?onglet=inconnu', '?onglet[]=x'] as $q) $this->get('/admin/rubriques'.$q)->assertOk();
+        $ids = fn () => \App\Models\Rubrique::orderBy('position')->pluck('id')->all();
+        $before = $ids();
+        $this->post(route('admin.rubriques.move', $before[1]), ['sens' => 'haut'])->assertSessionHas('ok');
+        $this->assertSame([$before[1], $before[0]], array_slice($ids(), 0, 2));
+        $this->post(route('admin.rubriques.move', $before[1]), ['sens' => 'haut'])->assertSessionHas('ok');
+        $this->assertSame($before[1], $ids()[0]);
+    }
 }

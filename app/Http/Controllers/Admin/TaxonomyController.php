@@ -16,15 +16,38 @@ use Illuminate\Validation\Rule;
 
 class TaxonomyController extends Controller
 {
-    public function index()
+    public const TABS = ['rubriques' => 'Rubriques', 'thematiques' => 'Thématiques', 'dossiers' => 'Dossiers spéciaux', 'opportunites' => 'Opportunités'];
+
+    /** Un onglet par type de contenu : seules les données affichées sont chargées. */
+    public function index(Request $r)
     {
-        return view('admin.taxonomies', [
-            'rubriques' => Rubrique::withCount('articles')->orderBy('position')->get(),
-            'themes' => Theme::withCount('articles')->orderBy('name')->get(),
-            'dossiers' => Dossier::withCount('articles')->with('articles:id,title')->orderBy('position')->get(),
-            'opportunities' => Opportunity::orderBy('deadline')->get(),
-            'articles' => Article::published()->latestFirst()->get(['id', 'title']),
-        ]);
+        $tab = is_string($r->query('onglet')) && isset(self::TABS[$r->query('onglet')]) ? $r->query('onglet') : 'rubriques';
+
+        return view('admin.taxonomies', ['tab' => $tab, 'tabs' => self::TABS,
+            'counts' => ['rubriques' => Rubrique::count(), 'thematiques' => Theme::count(), 'dossiers' => Dossier::count(), 'opportunites' => Opportunity::count()],
+        ] + match ($tab) {
+            'rubriques' => ['rubriques' => Rubrique::withCount('articles')->orderBy('position')->orderBy('id')->get()],
+            'thematiques' => ['themes' => Theme::withCount('articles')->orderBy('name')->get()],
+            'dossiers' => ['dossiers' => Dossier::with('articles:id,title')->orderBy('position')->get(),
+                'articles' => Article::published()->latestFirst()->get(['id', 'title'])],
+            'opportunites' => ['opportunities' => Opportunity::orderByRaw('deadline IS NULL')->orderBy('deadline')->get()],
+        });
+    }
+
+    /** Monte ou descend une rubrique dans le menu du site. */
+    public function move(Request $r, Rubrique $rubrique)
+    {
+        $up = $r->validate(['sens' => ['required', Rule::in(['haut', 'bas'])]])['sens'] === 'haut';
+        $ids = Rubrique::orderBy('position')->orderBy('id')->pluck('id')->all();
+        $i = array_search($rubrique->id, $ids, true);
+        $j = $i + ($up ? -1 : 1);
+        if (isset($ids[$j])) {
+            [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+            foreach ($ids as $pos => $id) Rubrique::whereKey($id)->update(['position' => $pos]);
+            $this->done('a déplacé la rubrique '.$rubrique->name);
+        }
+
+        return back()->with('ok', 'Ordre du menu mis à jour.');
     }
 
     public function store(Request $r)
