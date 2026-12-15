@@ -30,6 +30,7 @@ class Ai
         'claude-haiku-5-5' => 'Haiku 5.5 · rapide et très économique',
     ];
     private const URL = 'https://api.anthropic.com/v1';
+    private const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
     private const SEARCH_PRICE = 0.01; // dollars par recherche web
 
     public static function provider(): string
@@ -83,6 +84,14 @@ class Ai
 
             return;
         }
+        if (self::provider() === 'gemini') {
+            $res = $this->open(fn ($h) => $h->timeout(15)->withHeaders(['x-goog-api-key' => (string) self::key()])->get(self::GOOGLE.'/models', ['pageSize' => 1]), false);
+            if ($res->status() !== 401) {
+                $this->check($res);
+
+                return;
+            }
+        }
         $this->check($this->open(fn ($h) => $h->timeout(15)->get($this->base().'/models')));
     }
 
@@ -91,12 +100,12 @@ class Ai
         return rtrim((string) (self::info()['url'] ?? setting('desk_url')), '/');
     }
 
-    private function open(callable $call): Response
+    private function open(callable $call, bool $bearer = true): Response
     {
         try {
             $h = Http::timeout(self::provider() === 'local' ? 600 : 200)->connectTimeout(10)->acceptJson();
 
-            return $call(filled(self::key()) ? $h->withToken(self::key()) : $h);
+            return $call($bearer && filled(self::key()) ? $h->withToken(self::key()) : $h);
         } catch (Throwable $e) {
             Log::warning('Desk VOX, moteur injoignable : '.$e->getMessage());
             throw new RuntimeException('Le moteur de rédaction ('.self::info()['name'].') est injoignable depuis le serveur.');
@@ -109,21 +118,18 @@ class Ai
         $models = self::provider() === 'local' ? [(string) setting('desk_local_model')] : self::info()['models'];
         $res = null;
         foreach ($models as $k => $model) {
-            $body = fn (array $format, string $extra = '') => ['model' => $model, 'max_tokens' => $maxTokens, 'response_format' => $format,
-                'messages' => [['role' => 'system', 'content' => $system.$extra], ['role' => 'user', 'content' => $prompt]]];
-            $res = $this->open(fn ($h) => $h->post($this->base().'/chat/completions', $body(['type' => 'json_schema', 'json_schema' => ['name' => $task, 'strict' => true, 'schema' => $schema]])));
+            [$res, $text, $in, $out, $end] = $this->chat($model, $system, $prompt, $task, $schema, $maxTokens, true);
             if (in_array($res->status(), [400, 422], true) && ! str_contains(strtolower($res->body()), 'api key')) {
                 // Moteur sans schéma strict : le format est décrit dans la consigne
-                $res = $this->open(fn ($h) => $h->post($this->base().'/chat/completions', $body(['type' => 'json_object'], "\n\nRéponds uniquement par un objet JSON conforme à ce schéma :\n".json_encode($schema, JSON_UNESCAPED_UNICODE))));
+                [$res, $text, $in, $out, $end] = $this->chat($model, $system."\n\nRéponds uniquement par un objet JSON conforme à ce schéma :\n".json_encode($schema, JSON_UNESCAPED_UNICODE), $prompt, $task, $schema, $maxTokens, false);
             }
             if ($res->successful()) {
-                $text = (string) $res->json('choices.0.message.content');
                 $data = json_decode(trim(preg_replace('/^```(?:json)?|```$/m', '', trim($text))), true);
-                AiUsage::create(['task' => $task, 'model' => $model, 'input_tokens' => (int) $res->json('usage.prompt_tokens'), 'output_tokens' => (int) $res->json('usage.completion_tokens'), 'cost' => 0]);
+                AiUsage::create(['task' => $task, 'model' => $model, 'input_tokens' => $in, 'output_tokens' => $out, 'cost' => 0]);
                 if (is_array($data) && self::conforms($data, $schema)) {
                     return $data;
                 }
-                Log::warning('Desk VOX, réponse inexploitable de '.$model.' : '.$res->json('choices.0.finish_reason'));
+                Log::warning('Desk VOX, réponse inexploitable de '.$model.' : '.$end);
                 continue;
             }
             if (! in_array($res->status(), [404, 429, 500, 502, 503, 529], true)) {
@@ -138,6 +144,27 @@ class Ai
         }
         $this->check($res);
         throw new RuntimeException('Le moteur de rédaction n’a pas répondu.');
+    }
+
+    /** @return array{0:Response,1:string,2:int,3:int,4:string} réponse, texte, tokens lus, tokens écrits, motif de fin */
+    private function chat(string $model, string $system, string $prompt, string $task, array $schema, int $max, bool $strict): array
+    {
+        if (self::provider() === 'gemini') {
+            // Accès natif de Google : le seul qui accepte à coup sûr les clés récentes (« AQ. »)
+            $res = $this->open(fn ($h) => $h->withHeaders(['x-goog-api-key' => (string) self::key()])->post(self::GOOGLE.'/models/'.$model.':generateContent', [
+                'system_instruction' => ['parts' => [['text' => $system]]], 'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                'generationConfig' => ['maxOutputTokens' => $max, 'responseMimeType' => 'application/json'] + ($strict ? ['responseJsonSchema' => $schema] : []),
+            ]), false);
+            if ($res->status() !== 401) {
+                return [$res, collect($res->json('candidates.0.content.parts'))->reject(fn ($p) => ! empty($p['thought']))->pluck('text')->implode(''),
+                    (int) $res->json('usageMetadata.promptTokenCount'), (int) $res->json('usageMetadata.candidatesTokenCount') + (int) $res->json('usageMetadata.thoughtsTokenCount'), (string) $res->json('candidates.0.finishReason')];
+            }
+        }
+        $res = $this->open(fn ($h) => $h->post($this->base().'/chat/completions', ['model' => $model, 'max_tokens' => $max,
+            'response_format' => $strict ? ['type' => 'json_schema', 'json_schema' => ['name' => $task, 'strict' => true, 'schema' => $schema]] : ['type' => 'json_object'],
+            'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $prompt]]]));
+
+        return [$res, (string) $res->json('choices.0.message.content'), (int) $res->json('usage.prompt_tokens'), (int) $res->json('usage.completion_tokens'), (string) $res->json('choices.0.finish_reason')];
     }
 
     /** Contrôle minimal : champs obligatoires et types attendus. */
@@ -262,6 +289,7 @@ class Ai
         $msg = mb_substr((string) (data_get($res->json(), 'error.message') ?? data_get($res->json(), '0.error.message')), 0, 300);
         Log::warning('Desk VOX, API '.$res->status().' : '.$msg);
         throw new RuntimeException(match (true) {
+            stripos($msg, 'leaked') !== false => 'Cette clé a été signalée comme divulguée et bloquée. Créez-en une nouvelle et ne la montrez à personne.',
             in_array($res->status(), [401, 403], true) || ($res->status() === 400 && stripos($res->body(), 'api key') !== false) => 'La clé est refusée par '.self::info()['name'].'.',
             $res->status() === 429 => 'Trop de demandes : réessayez dans quelques minutes.',
             $res->status() >= 500 => 'Le moteur de rédaction est momentanément indisponible.',

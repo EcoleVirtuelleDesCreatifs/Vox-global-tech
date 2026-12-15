@@ -316,7 +316,7 @@ class DeskTest extends TestCase
         $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect($wait);
         $this->assertNull($t->fresh()->draft_state);
         $this->get($wait)->assertOk()->assertSee('Enregistrer et écrire l’article');
-        Http::fake(['generativelanguage.googleapis.com/v1beta/openai/models' => Http::sequence()->push([['error' => ['message' => 'API key not valid']]], 400)->push(['data' => []])]);
+        Http::fake(['generativelanguage.googleapis.com/v1beta/models*' => Http::sequence()->push(['error' => ['message' => 'API key not valid']], 400)->push(['data' => []])]);
         $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_provider' => 'gemini', 'desk_key' => 'mauvaise'])->assertSessionHas('err');
         $this->assertNull(\App\Services\Desk\Ai::key());
         \Illuminate\Support\Facades\Cache::put('vox.scheduler.heartbeat', now()->toIso8601String());
@@ -338,7 +338,7 @@ class DeskTest extends TestCase
         $src = NewsSource::create(['name' => 'C', 'url' => 'https://c.test/feed', 'zone' => 'Afrique']);
         NewsItem::create(['news_source_id' => $src->id, 'title' => 'Paiement : Kuda ouvre une filiale bancaire', 'url' => 'https://c.test/kuda', 'url_hash' => sha1('c'), 'published_at' => now()->subDay()]);
         $t = NewsTopic::create(['day' => today(), 'title' => 'Kuda ouvre une filiale bancaire au Ghana', 'rubrique_id' => $rub->id, 'sources' => [['name' => 'A', 'title' => 'Kuda opens banking subsidiary', 'url' => 'https://a.test/kuda']]]);
-        $json = fn ($d) => Http::response(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => "```json\n".json_encode($d)."\n```"]]], 'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5]]);
+        $json = fn ($d) => Http::response(['candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => 'réflexion', 'thought' => true], ['text' => "```json\n".json_encode($d)."\n```"]]]]], 'usageMetadata' => ['promptTokenCount' => 10, 'candidatesTokenCount' => 5]]);
         $article = ['titre' => 'Au Ghana, Kuda ouvre une filiale bancaire', 'chapeau' => 'La fintech s’étend.', 'texte' => str_repeat('La fintech nigériane avance dans le pays, selon [A](https://a.test/kuda). ', 10), 'titre_google' => 'Kuda au Ghana', 'description_google' => 'Desc', 'mots_cles' => ['Kuda'], 'rubrique' => 'startups', 'sous_rubrique' => '', 'thematique' => 'fintech', 'nature' => 'Fait', 'region' => 'Afrique', 'pays' => 'Ghana',
             'sources' => [['nom' => 'A', 'url' => 'https://a.test/kuda', 'officielle' => false], ['nom' => 'D', 'url' => 'https://d.test/kuda', 'officielle' => false]]];
         $calls = [];
@@ -348,7 +348,7 @@ class DeskTest extends TestCase
             'api.gdeltproject.org/*' => Http::response(['articles' => [['url' => 'https://d.test/kuda', 'title' => 'Kuda Ghana', 'domain' => 'd.test'], ['url' => 'http://127.0.0.1/x', 'title' => 'Piège', 'domain' => 'x']]]),
             'generativelanguage.googleapis.com/*' => function ($r) use (&$calls, $json, $article) {
                 $calls[] = $r;
-                if ($r['model'] === 'gemini-3.8-flash') return Http::response(['error' => ['message' => 'quota']], 429);
+                if (str_contains($r->url(), 'gemini-3.8-flash')) return Http::response(['error' => ['message' => 'quota']], 429);
 
                 return $json(count($calls) < 3 ? $article : ['charte' => [], 'verifications' => [['affirmation' => 'Filiale', 'statut' => 'Confirmé', 'url' => 'https://d.test/kuda', 'remarque' => '']]]);
             },
@@ -363,7 +363,9 @@ class DeskTest extends TestCase
         $this->assertStringContainsString('12 agences', $sent);
         $this->assertStringNotContainsString('Menu à ignorer', $sent);
         $this->assertStringNotContainsString('secret()', $sent);
-        $this->assertSame('Bearer cle-gratuite', $calls[0]->header('Authorization')[0]);
+        $this->assertSame('cle-gratuite', $calls[0]->header('x-goog-api-key')[0]);
+        $this->assertFalse($calls[0]->hasHeader('Authorization'));
+        $this->assertStringNotContainsString('cle-gratuite', $calls[0]->url());
         $this->assertSame(0.0, AiUsage::monthCost());
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '127.0.0.1') || str_contains($r->url(), 'anthropic') || str_ends_with($r->url(), 'c.test/kuda'));
         $this->get('/admin/desk?onglet=reglages')->assertOk()->assertSee('Gratuit')->assertSee('Google Gemini');
@@ -371,5 +373,12 @@ class DeskTest extends TestCase
         $this->put('/admin/desk/reglages', $this->form(['desk_provider' => 'mistral']))->assertSessionHas('ok');
         $this->assertNull(\App\Services\Desk\Ai::key());
         $this->put('/admin/desk/reglages', $this->form(['desk_provider' => 'local']))->assertSessionHasErrors('desk_url');
+    }
+
+    public function test_compatible_route_takes_over_when_google_refuses_the_native_one(): void
+    {
+        $this->setSetting(['desk_provider' => 'gemini', 'desk_key' => \Illuminate\Support\Facades\Crypt::encryptString('AQ.x')]);
+        Http::fake(['*/v1beta/openai/chat/completions' => Http::response(['choices' => [['message' => ['content' => '{"a":"ok"}']]]]), '*/v1beta/models/*' => Http::response(['error' => ['message' => 'ACCESS_TOKEN_TYPE_UNSUPPORTED']], 401)]);
+        $this->assertSame(['a' => 'ok'], app(\App\Services\Desk\Ai::class)->json('t', 's', 'p', ['type' => 'object', 'required' => ['a'], 'properties' => ['a' => ['type' => 'string']]]));
     }
 }
