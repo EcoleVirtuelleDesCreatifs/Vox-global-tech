@@ -234,6 +234,7 @@ class ArticleController extends Controller
     /** Actions à la mise en ligne : IndexNow + e-mail à l'auteur. */
     public static function afterPublish(Article $a): void
     {
+        self::quietly(fn () => app(\App\Services\OgImage::class)->forShare($a->loadMissing(['cover', 'rubrique', 'author']))); // image de partage prête avant le premier partage
         app(IndexNow::class)->submit([$a->url(), route('home'), route('sitemap.part', 'news')]);
         $authorUser = User::where('author_id', $a->author_id)->where('active', true)->first();
         if ($authorUser && $authorUser->id !== auth()->id()) {

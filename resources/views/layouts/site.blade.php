@@ -23,6 +23,7 @@
 <meta property="og:description" content="{{ $seo->finalDescription() }}">
 <meta property="og:url" content="{{ $seo->canonical ?: url()->current() }}">
 <meta property="og:image" content="{{ $seo->image ?: asset('assets/img/og-default.png') }}">
+<meta property="og:image:type" content="{{ $seo->image && str_ends_with($seo->image, '.jpg') ? 'image/jpeg' : 'image/png' }}">
 <meta property="og:image:width" content="{{ $seo->imageWidth }}"><meta property="og:image:height" content="{{ $seo->imageHeight }}">
 <meta property="og:image:alt" content="{{ $seo->imageAlt ?: $seo->finalTitle() }}">
 @foreach (array_filter($seo->meta) as $k => $v)<meta property="{{ $k }}" content="{{ $v }}">

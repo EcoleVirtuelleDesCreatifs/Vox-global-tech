@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Article;
 use App\Models\Author;
 use App\Models\Publication;
+use App\Services\OgImage;
 use Illuminate\Support\Str;
 
 /**
@@ -138,9 +139,7 @@ class Seo
         $this->title($a->seoTitle());
         $this->description($a->seoDescription());
         $this->canonical = $a->url();
-        $this->image = $a->cover?->url() ?: route('og.article', $a);
-        $this->imageWidth = $a->cover?->width ?: 1200;
-        $this->imageHeight = $a->cover?->height ?: 630;
+        $this->image = OgImage::shareUrl($a); // JPG 1200×630 lisible par tous les réseaux
         $this->imageAlt = $a->cover?->alt;
         $this->markdown = route('article.md', $a);
         $schemaType = match ($a->nature ?: $a->type) {
@@ -157,7 +156,7 @@ class Seo
             'alternativeHeadline' => $a->seo_title,
             'description' => $a->chapo,
             'abstract' => $a->chapo,
-            'image' => [array_filter(['@type' => 'ImageObject', 'url' => $this->image,
+            'image' => [array_filter(['@type' => 'ImageObject', 'url' => $a->cover?->url() ?: route('og.article', $a),
                 'width' => $a->cover?->width ?: 1200, 'height' => $a->cover?->height ?: 630,
                 'caption' => $a->cover?->caption, 'creditText' => $a->cover?->credit,
                 'license' => $a->cover?->license === 'Unsplash License' ? 'https://unsplash.com/license' : null,

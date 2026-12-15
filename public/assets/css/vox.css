@@ -291,3 +291,5 @@ a.chip { text-decoration: none; }
 .dk-okbox.need::after { content: "Cochez ici, puis publiez."; color: var(--red-text); font-weight: 600; }
 .flash-msg + .ae { margin-top: 0; }
 @media (max-width: 575px) { .ae-actions { flex-wrap: wrap; } .ae-actions .btn { flex: 1 1 30%; white-space: nowrap; } }
+.share-pv { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .share-pv img { display: block; width: 100%; height: auto; aspect-ratio: 1200/630; object-fit: cover; background: var(--surface-2); }
+.share-pv div { display: grid; gap: .15rem; padding: .7rem .9rem; background: var(--surface-2); } .share-pv span, .share-pv small { color: var(--muted); font-size: .8rem; } .share-pv b { font-weight: 600; line-height: 1.3; }

@@ -19,6 +19,7 @@ Route::controller(Site\SeoController::class)->group(function () {
     Route::get('/feed.json', 'jsonFeed')->name('feed.json');
     Route::get('/feed/{rubrique}', 'rss')->name('feed.rubrique');
     Route::get('/og/article/{article}.png', 'ogArticle')->name('og.article');
+    Route::get('/partage/{v}/{article}.jpg', 'ogShare')->where('v', '[a-f0-9]{8}')->name('og.share');
     Route::get('/manifest.webmanifest', 'manifest')->name('manifest');
     Route::get('/.well-known/security.txt', 'security')->name('security.txt');
     Route::get('/{key}.txt', 'indexNowKey')->where('key', '[a-z0-9]{32}')->name('indexnow.key');

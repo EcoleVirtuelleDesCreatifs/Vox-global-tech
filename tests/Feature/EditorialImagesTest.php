@@ -36,7 +36,7 @@ class EditorialImagesTest extends TestCase
             }
             $this->get($article->url())->assertOk()->assertSee('srcset=', false)
                 ->assertSee($image['credit'])->assertSee($image['caption'])
-                ->assertSee('<meta property="og:image" content="'.$media->url().'">', false);
+                ->assertSee('<meta property="og:image" content="'.\App\Services\OgImage::shareUrl($article->fresh(['cover', 'rubrique'])).'">', false);
         }
         $this->seed(EditorialImageSeeder::class);
         $this->assertSame($count, Media::count());

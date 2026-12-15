@@ -223,6 +223,14 @@ class SeoController extends Controller
         return response()->file($og->forArticle($article->loadMissing(['rubrique', 'author'])), ['Content-Type' => 'image/png', 'Cache-Control' => 'public, max-age=604800']);
     }
 
+    /** Image affichée par WhatsApp, Facebook, LinkedIn et X quand l'article est partagé. */
+    public function ogShare(string $v, Article $article, OgImage $og)
+    {
+        abort_unless($article->isLive() || auth()->check(), 404);
+
+        return response()->file($og->forShare($article->loadMissing(['cover', 'rubrique', 'author'])), ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=604800']);
+    }
+
     public function manifest()
     {
         return response()->json([
