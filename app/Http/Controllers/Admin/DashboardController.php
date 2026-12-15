@@ -24,7 +24,12 @@ class DashboardController extends Controller
         $campaigns = Campaign::orderByDesc('impressions')->get();
         $running = Campaign::running()->get();
 
+        $today = Article::published()->where('published_at', '>=', today());
+
         return view('admin.dashboard', [
+            'todayCount' => (clone $today)->count(),
+            'todayArticles' => $today->with(['rubrique', 'author', 'cover'])->orderByDesc('published_at')->orderByDesc('id')->limit(20)->get(),
+            'latest' => Article::published()->orderByDesc('published_at')->first(),
             's' => $s, 'daily' => $daily, 'sources' => $an->visitsBy('source', 30),
             'byRub' => $an->byRubrique(30), 'campaigns' => $campaigns, 'realtime' => $an->realtime(),
             'published' => Article::published()->count(), 'drafts' => Article::where('status', 'brouillon')->count(),
