@@ -15,4 +15,13 @@ class Rubrique extends Model
     public function articles(): HasMany { return $this->hasMany(Article::class); }
 
     public function url(): string { return route('rubrique', $this); }
+
+    /** Sous-rubriques contenant au moins un article publié : les autres ne sont pas proposées aux lecteurs. */
+    public function liveSubs(): array
+    {
+        $live = \Illuminate\Support\Facades\Cache::remember('vox.subs', 600, fn () => Article::published()->whereNotNull('sub')
+            ->select(['rubrique_id', 'sub'])->distinct()->get()->groupBy('rubrique_id')->map(fn ($g) => $g->pluck('sub')->all())->all());
+
+        return array_values(array_intersect($this->subs ?? [], $live[$this->id] ?? []));
+    }
 }

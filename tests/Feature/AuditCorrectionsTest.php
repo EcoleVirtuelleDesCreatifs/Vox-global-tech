@@ -242,4 +242,20 @@ class AuditCorrectionsTest extends TestCase
         $side = substr($html, strpos($html, 'Les plus lus'), 2500);
         $this->assertStringNotContainsString('href="'.$a->url().'"', strstr($side, '</ol>', true));
     }
+
+    public function test_article_classification_is_valid_and_empty_filters_are_hidden(): void
+    {
+        $map = json_decode(file_get_contents(database_path('data/article-classification.json')), true);
+        $this->assertCount(300, $map);
+        $this->seed(\Database\Seeders\EditorialSeeder::class);
+        $subs = \App\Models\Rubrique::pluck('subs')->flatten()->all();
+        foreach ($map as [$sub, $theme]) {
+            $this->assertContains($sub, $subs);
+            $this->assertTrue($theme === null || \App\Models\Theme::where('slug', $theme)->exists());
+        }
+        $r = \App\Models\Rubrique::firstOrFail();
+        $r->update(['subs' => [...$r->subs, 'Sous-rubrique vide']]);
+        \App\Support\SiteCache::flush();
+        $this->get(route('rubrique', $r))->assertOk()->assertDontSee('Sous-rubrique vide');
+    }
 }

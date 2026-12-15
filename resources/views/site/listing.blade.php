@@ -6,24 +6,23 @@
   $items = $articles->getCollection();
   $sponsor = ($runningAds ?? collect())->get('sponsor')?->sortByDesc('weight')->first();
 @endphp
-<div class="wrap ad-band ad-band-wide pt-4">@include('partials.ad', ['pos' => 'leaderboard'])</div>
-<header class="rh mt-4">
+<header class="rh rh-c">
   <span class="rh-ring" data-parallax="-.6" aria-hidden="true"></span>
   <div class="wrap rh-in">
     <nav class="crumbs light" aria-label="Fil d’Ariane"><a href="{{ route('home') }}">Accueil</a><span>/</span><span>{{ $mode === 'rubrique' ? 'Rubriques' : 'Thématiques' }}</span></nav>
     @if ($mode === 'rubrique')<span class="pillar-tag light">{{ $rub->pillar }}</span>@endif
     <h1>{{ $mode === 'rubrique' ? $rub->name : $theme->name }}@if ($sub)<span class="visually-hidden"> · {{ $sub }}</span>@endif</h1>
     <p class="rh-promise">{{ $mode === 'rubrique' ? $rub->promise : 'Tous nos contenus sur cette thématique, toutes rubriques confondues.' }}</p>
-    @if ($mode === 'rubrique')<p class="rh-obj"><b>Objectif.</b> {{ $rub->description }}</p>@endif
-    <p class="rh-count">{{ $articles->total() }} contenu{{ $articles->total() > 1 ? 's' : '' }}</p>
+    <p class="rh-count">{{ nf($articles->total()) }} article{{ $articles->total() > 1 ? 's' : '' }}@if ($sub) · {{ $sub }}@endif</p>
     @if ($mode === 'rubrique' && $sponsor && $rub->slug === 'startups')<span class="rh-sponsor">Rubrique présentée par @if ($sponsor->hasVisual())<img class="sp-logo" src="{{ $sponsor->imageUrl() }}" alt="{{ $sponsor->alt }}" height="28" loading="lazy">@endif<b>{{ $sponsor->advertiser }}</b> · Partenariat</span>@endif
   </div>
 </header>
 <div class="filters-bar"><div class="wrap fb-in">
-  @if ($mode === 'rubrique' && $rub->subs)
-  <div class="chips" role="group" aria-label="Sous-rubriques">
+  @php($subs = $mode === 'rubrique' ? array_values(array_filter($rub->subs ?? [], fn ($s) => ($subCounts[$s] ?? 0) > 0 || $s === $sub)) : [])
+  @if ($subs)
+  <div class="chips chips-scroll" role="group" aria-label="Sous-rubriques" tabindex="0">
     <a class="chip" href="{{ $qs(['sous' => null]) }}" aria-current="{{ $sub ? 'false' : 'true' }}">Tout</a>
-    @foreach ($rub->subs as $s)
+    @foreach ($subs as $s)
       <a class="chip" href="{{ $qs(['sous' => $s]) }}" aria-current="{{ $sub === $s ? 'true' : 'false' }}">{{ $s }} <span class="c">{{ $subCounts[$s] ?? 0 }}</span></a>
     @endforeach
   </div>
@@ -42,13 +41,14 @@
     <noscript><button class="btn btn-ink" type="submit">Filtrer</button></noscript>
   </form>
 </div></div>
-<div class="wrap with-side pt-5">
+<div class="wrap ad-band ad-band-wide pt-4">@include('partials.ad', ['pos' => 'leaderboard'])</div>
+<div class="wrap with-side listing">
   <section>
     @if ($items->count())
-      @include('partials.card', ['a' => $items->first(), 'variant' => 'big'])
-      <div class="grid-2 mt-5">
+      @include('partials.card', ['a' => $items->first(), 'variant' => 'big', 'inRub' => $mode === 'rubrique'])
+      <div class="grid-2 list-cards">
         @foreach ($items->slice(1)->values() as $i => $a)
-          @include('partials.card', ['a' => $a])
+          @include('partials.card', ['a' => $a, 'inRub' => $mode === 'rubrique'])
           @if ($i === 1)@include('partials.native', ['class' => 'card-native'])@endif
         @endforeach
       </div>

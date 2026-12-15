@@ -86,7 +86,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
       <div class="wrap mega-in">
         <div class="mega-intro"><span class="pillar-tag">{{ $r->pillar }}</span><p class="mega-name">{{ $r->name }}</p><p class="mega-promise">{{ $r->promise }}</p>
           <a href="{{ route('rubrique', $r) }}" class="arrow-link">Toute la rubrique {!! svg_icon('arrow') !!}</a></div>
-        <ul class="mega-subs">@foreach ($r->subs ?? [] as $s)<li><a href="{{ route('rubrique', [$r, 'sous' => $s]) }}">{{ $s }}</a></li>@endforeach</ul>
+        <ul class="mega-subs">@foreach ($r->liveSubs() as $s)<li><a href="{{ route('rubrique', [$r, 'sous' => $s]) }}">{{ $s }}</a></li>@endforeach</ul>
         <div class="mega-latest">
           @foreach ($megaLatest->get($r->id, collect()) as $a)
             <a href="{{ $a->url() }}" class="mega-art">@include('partials.visual', ['a' => $a])<span class="t">{{ $a->title }}</span><span class="meta">{{ fr_date($a->published_at) }}</span></a>

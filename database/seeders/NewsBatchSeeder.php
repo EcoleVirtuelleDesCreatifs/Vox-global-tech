@@ -34,12 +34,15 @@ class NewsBatchSeeder extends Seeder
             $author = Author::where('slug', 'redaction-vox-tech-global')->firstOrFail();
             $rubriques = Rubrique::pluck('id', 'slug');
             $covers = Article::whereIn('slug', array_column($items, 'cover_from'))->pluck('cover_id', 'slug');
+            $classes = json_decode(file_get_contents(database_path('data/article-classification.json')), true);
+            $themes = \App\Models\Theme::pluck('id', 'slug');
             foreach ($items as $item) {
+                [$sub, $theme] = $classes[$item['slug']] ?? [null, null];
                 if (empty($covers[$item['cover_from']])) throw new \RuntimeException('Couverture manquante : '.$item['cover_from']);
                 if (str_word_count(Str::ascii($item['text'])) < 150) throw new \RuntimeException('Article trop court : '.$item['slug']);
                 Article::firstOrCreate(['slug' => $item['slug']], [
                     'title' => $item['title'], 'chapo' => $item['chapo'], 'body' => Article::textToBody($item['text']),
-                    'rubrique_id' => $rubriques[$item['rubrique']], 'author_id' => $author->id,
+                    'rubrique_id' => $rubriques[$item['rubrique']], 'sub' => $sub, 'theme_id' => $themes[$theme] ?? null, 'author_id' => $author->id,
                     'cover_id' => $covers[$item['cover_from']] ?? null,
                     'region' => 'Afrique', 'country' => $item['country'], 'type' => $item['type'], 'nature' => $item['nature'],
                     'status' => 'publié', 'published_at' => min(now(), Carbon::parse($item['source_date'].' 09:00')), 'views' => 0,

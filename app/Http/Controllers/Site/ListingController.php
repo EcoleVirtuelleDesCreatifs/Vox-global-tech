@@ -48,7 +48,7 @@ class ListingController extends Controller
 
         return view('site.listing', [
             'mode' => 'rubrique', 'rub' => $rubrique, 'theme' => null, 'articles' => $articles, 'sub' => $sub,
-            'filter' => $themeSlug, 'sort' => $sort, 'subCounts' => $subCounts, 'opps' => $opps, 'themes' => Theme::orderBy('name')->get(),
+            'filter' => $themeSlug, 'sort' => $sort, 'subCounts' => $subCounts, 'opps' => $opps, 'themes' => Theme::whereHas('articles', fn ($q) => $q->published()->where('rubrique_id', $rubrique->id))->orderBy('name')->get(),
             'rubriques' => collect(), 'oppType' => (string) $r->query('opportunite', ''),
         ]);
     }
@@ -74,7 +74,7 @@ class ListingController extends Controller
 
         return view('site.listing', [
             'mode' => 'theme', 'rub' => null, 'theme' => $theme, 'articles' => $articles, 'sub' => '', 'filter' => $rubSlug, 'sort' => $sort,
-            'subCounts' => collect(), 'opps' => collect(), 'themes' => collect(), 'rubriques' => Rubrique::orderBy('position')->get(), 'oppType' => '',
+            'subCounts' => collect(), 'opps' => collect(), 'themes' => collect(), 'rubriques' => Rubrique::whereHas('articles', fn ($q) => $q->published()->where('theme_id', $theme->id))->orderBy('position')->get(), 'oppType' => '',
         ]);
     }
 
@@ -96,12 +96,16 @@ class ListingController extends Controller
 
     public function dossiers(Seo $seo)
     {
-        $dossiers = Dossier::with(['articles' => fn ($q) => $q->published()])->orderBy('position')->get();
+        $live = fn ($q) => $q->published();
+        $dossiers = Dossier::whereHas('articles', $live)->with(['articles' => fn ($q) => $q->published()->with('cover')])->orderBy('position')->get();
+        $themes = Theme::whereHas('articles', $live)->withCount(['articles' => $live])->orderByDesc('articles_count')->get();
         $seo->title('Dossiers spéciaux : enquêtes et grandes thématiques')->description('Pour comprendre en profondeur les sujets qui transforment la technologie et la société : IA, startups, innovation frugale, femmes dans la Tech…');
         $seo->canonical = route('dossiers');
         $seo->crumbs([['Accueil', route('home')], ['Dossiers spéciaux', route('dossiers')]]);
 
-        return view('site.dossiers', compact('dossiers'));
+        $seo->add(['@type' => 'ItemList', 'name' => 'Dossiers spéciaux', 'itemListElement' => $dossiers->values()->map(fn ($d, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'url' => $d->url(), 'name' => $d->title])->all()]);
+
+        return view('site.dossiers', compact('dossiers', 'themes'));
     }
 
     public function dossier(Dossier $dossier, Seo $seo)
