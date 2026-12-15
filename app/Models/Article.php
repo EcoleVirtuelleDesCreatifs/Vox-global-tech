@@ -25,12 +25,12 @@ class Article extends Model
     protected $fillable = [
         'slug', 'type', 'nature', 'rubrique_id', 'sub', 'theme_id', 'region', 'country', 'author_id', 'cover_id',
         'title', 'chapo', 'body', 'tags', 'sources', 'fiche', 'startup', 'verdict', 'status', 'published_at',
-        'read_time', 'is_featured', 'is_sponsored', 'views', 'seo_title', 'seo_description', 'created_by',
+        'read_time', 'is_featured', 'is_sponsored', 'views', 'seo_title', 'seo_description', 'created_by', 'noindex', 'event_date',
     ];
 
     protected $casts = [
         'body' => 'array', 'tags' => 'array', 'sources' => 'array', 'fiche' => 'array', 'startup' => 'array',
-        'verdict' => 'array', 'published_at' => 'datetime', 'is_featured' => 'boolean', 'is_sponsored' => 'boolean',
+        'verdict' => 'array', 'published_at' => 'datetime', 'is_featured' => 'boolean', 'noindex' => 'boolean', 'event_date' => 'date', 'is_sponsored' => 'boolean',
     ];
 
     public function getRouteKeyName(): string
@@ -53,6 +53,18 @@ class Article extends Model
     public function scopePublished(Builder $q): Builder
     {
         return $q->whereIn('status', ['publié', 'programmé'])->where('published_at', '<=', now());
+    }
+
+    /** Publié et proposé à Google (les brèves courtes en sont exclues tant qu'elles ne sont pas enrichies). */
+    public function scopeIndexable(Builder $q): Builder
+    {
+        return $q->published()->where('noindex', false);
+    }
+
+    /** Articles complets d'abord, puis les brèves ; du plus récent au plus ancien. */
+    public function scopeBestFirst(Builder $q): Builder
+    {
+        return $q->orderBy('noindex')->latestFirst();
     }
 
     public function scopeLatestFirst(Builder $q): Builder
@@ -92,7 +104,41 @@ class Article extends Model
 
     public function seoDescription(): string
     {
-        return Str::limit($this->seo_description ?: (string) $this->chapo, 158, '…');
+        return self::summary($this->seo_description ?: (string) $this->chapo);
+    }
+
+    /** Phrases entières, sans coupure au milieu d'une idée : environ 160 caractères, 250 au plus. */
+    public static function summary(?string $text): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $text)));
+        if (mb_strlen($text) <= 160) {
+            return $text;
+        }
+        $out = '';
+        foreach (preg_split('/(?<=[.!?…])\s+(?=[\p{Lu}«"0-9])/u', $text) as $sentence) {
+            $next = trim($out.' '.$sentence);
+            if (mb_strlen($next) > ($out === '' ? 250 : 165)) {
+                break;
+            }
+            $out = $next;
+        }
+
+        return $out !== '' ? $out : Str::limit($text, 158, '…', preserveWords: true);
+    }
+
+    /** La photo a été choisie pour un autre article : sa légende ne décrit pas celui-ci. */
+    public function coverIsIllustration(): bool
+    {
+        return $this->coverShared ??= $this->cover_id !== null && $this->id !== null
+            && static::where('cover_id', $this->cover_id)->where('id', '<', $this->id)->exists();
+    }
+
+    protected ?bool $coverShared = null;
+
+    /** L'École Virtuelle des Créatifs a lancé le média : le lecteur doit le savoir. */
+    public function mentionsFounder(): bool
+    {
+        return (bool) preg_match('/[ÉEée]cole Virtuelle des Cr[ée]atifs|\bEVC\b/u', $this->title.' '.$this->chapo.' '.$this->plainText());
     }
 
     public function hue(): int
@@ -178,6 +224,7 @@ class Article extends Model
         $md .= '- Thématique : '.($this->theme?->name ?? '—')."\n";
         $md .= '- Auteur : '.($this->author?->name ?? 'La rédaction')."\n";
         $md .= '- Publié le : '.optional($this->published_at)->toDateString()."\n";
+        if ($this->event_date) $md .= '- Information du : '.$this->event_date->toDateString()."\n";
         $md .= '- Pays : '.($this->country ?? '—')."\n";
         $md .= '- URL : '.$this->url()."\n\n";
         if ($this->verdict) {

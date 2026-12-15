@@ -34,6 +34,7 @@ class ArticleController extends Controller
                 return match ($s) {
                     'publié' => $w->published(),
                     'programmé' => $w->where('status', 'programmé')->where('published_at', '>', now()),
+                    'noindex' => $w->published()->where('noindex', true),
                     default => $w->where('status', $s),
                 };
             });
@@ -129,6 +130,8 @@ class ArticleController extends Controller
             'tags' => 'nullable|string|max:300',
             'is_featured' => 'nullable|boolean',
             'is_sponsored' => 'nullable|boolean',
+            'indexable' => 'nullable|boolean',
+            'event_date' => 'nullable|date_format:Y-m-d',
             'fiche' => 'nullable|array', 'startup' => 'nullable|array', 'verdict' => 'nullable|array',
             'cover_id' => 'nullable|exists:media,id',
             'cover_file' => 'nullable|image|max:6144',
@@ -169,6 +172,7 @@ class ArticleController extends Controller
             'sources' => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($data['sources_text'] ?? ''))))) ?: null,
             'seo_title' => ($data['seo_title'] ?? null) ?: null, 'seo_description' => ($data['seo_description'] ?? null) ?: null,
             'is_featured' => $r->boolean('is_featured'), 'is_sponsored' => $r->boolean('is_sponsored'),
+            'noindex' => ! $r->boolean('indexable', true), 'event_date' => array_key_exists('event_date', $data) ? ($data['event_date'] ?: null) : $a->event_date,
             'fiche' => $data['type'] === 'projet' ? array_filter($data['fiche'] ?? []) ?: null : null,
             'startup' => array_filter($data['startup'] ?? []) ?: null,
             'verdict' => $data['type'] === 'factcheck' && ! empty($data['verdict']['label']) ? ['label' => $data['verdict']['label'], 'text' => $data['verdict']['text'] ?? ''] : null,
@@ -235,7 +239,7 @@ class ArticleController extends Controller
     public static function afterPublish(Article $a): void
     {
         self::quietly(fn () => app(\App\Services\OgImage::class)->forShare($a->loadMissing(['cover', 'rubrique', 'author']))); // image de partage prête avant le premier partage
-        app(IndexNow::class)->submit([$a->url(), route('home'), route('sitemap.part', 'news')]);
+        if (! $a->noindex) app(IndexNow::class)->submit([$a->url(), route('home'), route('sitemap.part', 'news')]);
         $authorUser = User::where('author_id', $a->author_id)->where('active', true)->first();
         if ($authorUser && $authorUser->id !== auth()->id()) {
             Notifier::send($authorUser->email, new VoxMail('Votre article est en ligne : '.$a->title, 'Votre article est publié 🎉', [

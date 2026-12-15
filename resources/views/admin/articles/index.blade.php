@@ -5,7 +5,7 @@
 <form class="adm-filters" method="GET" data-autosubmit>
   <label for="aq" class="visually-hidden">Rechercher</label><input id="aq" name="q" class="form-control" type="search" value="{{ request('q') }}" placeholder="Titre ou auteur…">
   <label for="ar" class="visually-hidden">Rubrique</label><select id="ar" name="rubrique" class="form-select"><option value="">Toutes les rubriques</option>@foreach ($rubriques as $r)<option value="{{ $r->id }}" @selected(request('rubrique') == $r->id)>{{ $r->name }}</option>@endforeach</select>
-  <label for="as" class="visually-hidden">Statut</label><select id="as" name="statut" class="form-select"><option value="">Tous les statuts</option>@foreach (['publié' => 'Publiés', 'programmé' => 'Programmés', 'brouillon' => 'Brouillons'] as $k => $l)<option value="{{ $k }}" @selected(request('statut') === $k)>{{ $l }}</option>@endforeach</select>
+  <label for="as" class="visually-hidden">Statut</label><select id="as" name="statut" class="form-select"><option value="">Tous les statuts</option>@foreach (['publié' => 'Publiés', 'programmé' => 'Programmés', 'brouillon' => 'Brouillons', 'noindex' => 'Brèves masquées de Google'] as $k => $l)<option value="{{ $k }}" @selected(request('statut') === $k)>{{ $l }}</option>@endforeach</select>
   <label for="ao" class="visually-hidden">Trier</label><select id="ao" name="tri" class="form-select"><option value="">Plus récents</option><option value="views" @selected(request('tri') === 'views')>Plus lus</option><option value="title" @selected(request('tri') === 'title')>Titre</option></select>
 </form>
 <form method="POST" action="{{ route('admin.articles.bulk') }}" id="bulk-form" data-bulk>
@@ -22,7 +22,7 @@
         <tr>
           <td class="cb"><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $a->id }}" aria-label="Sélectionner {{ $a->title }}"></td>
           <td class="t-title"><div class="art-cell"><a class="art-thumb" href="{{ route('admin.articles.edit', $a->id) }}" tabindex="-1" aria-hidden="true">@if ($a->cover?->thumb())<img src="{{ $a->cover->thumb() }}" alt="" width="92" height="58" loading="lazy" decoding="async">@else<span>Sans image</span>@endif</a>
-            <div><a href="{{ route('admin.articles.edit', $a->id) }}">{{ $a->title }}</a>@if ($a->is_featured)<span class="une-b">À la une</span>@endif<div class="meta">{{ \App\Models\Article::TYPES[$a->type] ?? $a->type }}@if ($a->author) · {{ $a->author->name }}@endif</div></div></div></td>
+            <div><a href="{{ route('admin.articles.edit', $a->id) }}">{{ $a->title }}</a>@if ($a->is_featured)<span class="une-b">À la une</span>@endif @if ($a->noindex)<span class="une-b nx-b">Masqué de Google</span>@endif<div class="meta">{{ \App\Models\Article::TYPES[$a->type] ?? $a->type }}@if ($a->author) · {{ $a->author->name }}@endif</div></div></div></td>
           <td>{{ $a->rubrique?->name }}</td><td>{{ $a->published_at?->format('d/m/Y H:i') }}</td><td class="num">{{ nf($a->views) }}</td>
           <td>@if ($st === 'programmé')<span class="status sched">Programmé</span>@else
             @can('publish')<button type="submit" form="tg-{{ $a->id }}" class="status {{ $st === 'publié' ? 'ok' : 'draft' }}" aria-label="Statut : {{ $st }}. Changer">{{ $st === 'publié' ? 'Publié' : 'Brouillon' }}</button>@else<span class="status {{ $st === 'publié' ? 'ok' : 'draft' }}">{{ ucfirst($st) }}</span>@endcan @endif</td>

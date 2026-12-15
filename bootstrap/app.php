@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\CachePublicPage;
+use App\Http\Middleware\CanonicalHost;
 use App\Http\Middleware\EnsureActiveStaff;
 use App\Http\Middleware\ScalarQuery;
 use App\Http\Middleware\SecurityHeaders;
@@ -17,8 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(CanonicalHost::class);
         $middleware->web(append: [SecurityHeaders::class], prepend: [ScalarQuery::class]);
-        $middleware->alias(['track' => TrackPageView::class, 'staff' => EnsureActiveStaff::class, 'maintenance' => SiteMaintenance::class]);
+        $middleware->alias(['track' => TrackPageView::class, 'pagecache' => CachePublicPage::class, 'staff' => EnsureActiveStaff::class, 'maintenance' => SiteMaintenance::class]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
         $middleware->validateCsrfTokens(except: ['collect', 'pub/vue', 'newsletter/desabonner/*']);

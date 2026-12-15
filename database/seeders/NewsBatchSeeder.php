@@ -45,10 +45,10 @@ class NewsBatchSeeder extends Seeder
                     'rubrique_id' => $rubriques[$item['rubrique']], 'sub' => $sub, 'theme_id' => $themes[$theme] ?? null, 'author_id' => $author->id,
                     'cover_id' => $covers[$item['cover_from']] ?? null,
                     'region' => 'Afrique', 'country' => $item['country'], 'type' => $item['type'], 'nature' => $item['nature'],
-                    'status' => 'publié', 'published_at' => min(now(), Carbon::parse($item['source_date'].' 09:00')), 'views' => 0,
+                    'status' => 'publié', 'published_at' => now(), 'event_date' => Carbon::parse($item['source_date']), 'noindex' => str_word_count(Str::ascii($item['text'])) < 350, 'views' => 0,
                     'read_time' => Article::estimateReadTime($item['chapo'].' '.$item['text']),
                     'tags' => [], 'sources' => [$item['source_name'].' — '.$item['source_url']],
-                    'seo_title' => Str::limit($item['title'], 60, '…'), 'seo_description' => $item['chapo'],
+                    'seo_title' => null, 'seo_description' => $item['chapo'],
                     'is_featured' => false, 'is_sponsored' => false,
                 ]);
             }

@@ -39,7 +39,7 @@ Artisan::command('vox:admin', function () {
     $password = $this->secret('Mot de passe (8 caractères minimum, avec lettres et chiffres)');
     $validator = validator(['name' => $name, 'password' => $password], [
         'name' => ['required', 'string', 'max:80'],
-        'password' => ['required', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers()],
+        'password' => ['required', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers(), \App\Support\LeakedPassword::rule()],
     ]);
     if ($validator->fails()) {
         $this->error('Nom invalide ou mot de passe insuffisamment robuste. Aucun compte créé.');
@@ -57,6 +57,30 @@ Artisan::command('vox:admin', function () {
 
     return 0;
 })->purpose('Crée un administrateur avec saisie masquée du mot de passe, sans modifier les comptes existants');
+
+Artisan::command('vox:mot-de-passe', function () {
+    $email = trim((string) $this->ask('Adresse e-mail du compte'));
+    $user = \App\Models\User::where('email', $email)->first();
+    if (! $user) {
+        $this->error('Aucun compte avec cette adresse. Comptes administrateurs : '.\App\Models\User::where('role', 'Administrateur')->pluck('email')->implode(', '));
+
+        return 1;
+    }
+    $password = $this->secret('Nouveau mot de passe (8 caractères minimum, avec lettres et chiffres)');
+    $validator = validator(['password' => $password], ['password' => ['required', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers(), \App\Support\LeakedPassword::rule()]]);
+    if ($validator->fails() || $password !== $this->secret('Confirmez le mot de passe')) {
+        $this->error($validator->errors()->first() ?: 'Les mots de passe ne correspondent pas.');
+
+        return 1;
+    }
+    $user->forceFill(['password' => $password, 'remember_token' => \Illuminate\Support\Str::random(60)])->save();
+    if (config('session.driver') === 'database') {
+        \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+    }
+    $this->info('Mot de passe changé pour '.$email.'. Toutes ses sessions ouvertes sont fermées.');
+
+    return 0;
+})->purpose('Change le mot de passe d’un compte existant et ferme ses sessions');
 
 Artisan::command('vox:publish-scheduled', function () {
     $due = Article::where('status', 'programmé')->where('published_at', '<=', now())->get();
@@ -225,3 +249,43 @@ Schedule::command('vox:rediger')->everyMinute()->when(fn () => \App\Models\NewsT
 Schedule::command('vox:prune')->dailyAt('03:15');
 Schedule::command('queue:prune-failed --hours=168')->daily();
 Schedule::command('auth:clear-resets invitations')->everyFifteenMinutes();
+
+Artisan::command('vox:images', function () {
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    $backup = \Illuminate\Support\Facades\Storage::disk('local');
+    $before = $after = $n = 0;
+    foreach (\App\Models\Media::where('type', 'Image')->get() as $m) {
+        foreach (array_unique(array_filter([$m->path, ...array_values($m->variants ?? [])])) as $file) {
+            $copy = 'images-originales/'.$file;
+            if (! preg_match('/\.(webp|jpe?g)$/i', $file) || ! $disk->exists($file) || $disk->size($file) <= 100 * 1024 || $backup->exists($copy)) continue;
+            $full = $disk->path($file);
+            if (! \App\Services\MediaUploader::fitsInMemory($full) || ! ($im = @imagecreatefromstring($disk->get($file)))) continue;
+            if (! $backup->put($copy, $disk->get($file))) continue; // pas de copie, pas de modification
+            $old = $disk->size($file);
+            imagepalettetotruecolor($im);
+            imagealphablending($im, false);
+            imagesavealpha($im, true);
+            \App\Services\MediaUploader::encode($im, $full);
+            imagedestroy($im);
+            clearstatcache();
+            if ($disk->size($file) >= $old) $disk->put($file, $backup->get($copy));
+            [$before, $after, $n] = [$before + $old, $after + $disk->size($file), $n + 1];
+        }
+        if ($disk->exists((string) $m->path)) $m->update(['size' => (int) ceil($disk->size($m->path) / 1024)]);
+    }
+    $this->info($n.' image(s) allégée(s) : '.round($before / 1024).' Ko → '.round($after / 1024).' Ko. Originaux gardés dans storage/app/private/images-originales.');
+})->purpose('Ramène les grandes photos sous 100 Ko, en gardant les originaux');
+
+Artisan::command('vox:sauvegarde', function () {
+    $file = 'sauvegardes/articles-'.now()->format('Y-m-d-His').'.json.gz';
+    $data = [];
+    foreach (['articles', 'media'] as $table) $data[$table] = \Illuminate\Support\Facades\DB::table($table)->orderBy('id')->get();
+    if (! \Illuminate\Support\Facades\Storage::disk('local')->put($file, gzencode(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)))) {
+        $this->error('Sauvegarde impossible : rien n’a été modifié.');
+
+        return 1;
+    }
+    $this->info('Sauvegarde de '.count($data['articles']).' articles : storage/app/private/'.$file);
+
+    return 0;
+})->purpose('Copie les articles et les fiches des médias dans un fichier privé');

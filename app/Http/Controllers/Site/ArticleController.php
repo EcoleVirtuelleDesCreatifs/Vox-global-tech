@@ -42,7 +42,14 @@ class ArticleController extends Controller
             ->orderByRaw('(CASE WHEN theme_id = ? THEN 2 ELSE 0 END) + (CASE WHEN rubrique_id = ? THEN 1 ELSE 0 END) DESC', [$article->theme_id, $article->rubrique_id])
             ->latestFirst()->limit(3)->get();
 
-        return view('site.article', compact('article', 'comments', 'related', 'next', 'preview'));
+        // Les quatre articles qui précèdent dans la rubrique (en boucle) : chacun reçoit ainsi plusieurs liens internes
+        $ring = fn () => Article::published()->select(['id', 'slug', 'title'])->where('rubrique_id', $article->rubrique_id)->where('id', '!=', $article->id)->orderByDesc('id');
+        $more = $ring()->where('id', '<', $article->id)->limit(4)->get();
+        if ($more->count() < 4) {
+            $more = $more->concat($ring()->where('id', '>', $article->id)->limit(4 - $more->count())->get());
+        }
+
+        return view('site.article', compact('article', 'comments', 'related', 'next', 'preview', 'more'));
     }
 
     /** Version Markdown de l'article (pour les assistants IA et agents). */

@@ -2,7 +2,7 @@
 @section('content')
 <div class="wrap legal"><header class="page-head"><nav class="crumbs" aria-label="Fil d’Ariane"><a href="{{ route('home') }}">Accueil</a><span>/</span><span>Plan du site</span></nav><h1>Plan du site</h1></header>
   <div class="plan">
-    @foreach ($rubriques as $r)<section><h2><a href="{{ route('rubrique', $r) }}">{{ $r->name }}</a></h2><ul>@foreach ($r->liveSubs() as $s)<li><a href="{{ route('rubrique', [$r, 'sous' => $s]) }}">{{ $s }}</a></li>@endforeach</ul></section>@endforeach
+    @foreach ($rubriques as $r)<section><h2><a href="{{ route('rubrique', $r) }}">{{ $r->name }}</a></h2><ul>@foreach ($r->liveSubs() as $s)<li><a href="{{ $r->subUrl($s) }}">{{ $s }}</a></li>@endforeach</ul></section>@endforeach
     @if ($dossiers->count())<section><h2><a href="{{ route('dossiers') }}">Dossiers spéciaux</a></h2><ul>@foreach ($dossiers as $d)<li><a href="{{ route('dossier', $d) }}">{{ $d->title }}</a></li>@endforeach</ul></section>@endif
     @if ($themes->count())<section><h2>Thématiques</h2><ul>@foreach ($themes as $t)<li><a href="{{ route('theme', $t) }}">{{ $t->name }}</a></li>@endforeach</ul></section>@endif
     <section><h2>Le média</h2><ul>@foreach (['apropos' => 'À propos', 'charte' => 'Charte éditoriale', 'newsletter' => 'Newsletter VOX', 'bibliotheque' => 'Bibliothèque', 'proposer' => 'Proposer un talent', 'annoncer' => 'Annoncer', 'contact' => 'Contact'] as $k => $l)<li><a href="{{ route($k) }}">{{ $l }}</a></li>@endforeach</ul></section>

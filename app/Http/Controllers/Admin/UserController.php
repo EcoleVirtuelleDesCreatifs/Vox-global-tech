@@ -101,7 +101,7 @@ class UserController extends Controller
         $d = $r->validate(['name' => 'required|string|max:100', 'email' => ['required', 'email', Rule::unique('users')->ignore($u->id)],
             'bio' => 'nullable|string|max:600', 'same_as' => 'nullable|string|max:800',
             'current_password' => 'nullable|required_with:password|current_password',
-            'password' => ['nullable', 'confirmed', PasswordRule::min(8)->letters()->numbers()]],
+            'password' => ['nullable', 'confirmed', PasswordRule::min(8)->letters()->numbers(), \App\Support\LeakedPassword::rule()]],
             ['current_password.current_password' => 'Mot de passe actuel incorrect.', 'password.confirmed' => 'La confirmation ne correspond pas.', 'password.min' => '8 caractères minimum.']);
         $u->fill(['name' => $d['name'], 'email' => $d['email']]);
         if (! empty($d['password'])) $u->password = $d['password'];

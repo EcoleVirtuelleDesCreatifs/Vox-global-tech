@@ -19,10 +19,10 @@ class HomeController extends Controller
         $seo->rss = route('feed');
 
         $data = Cache::remember('vox.home', 300, function () {
-            $rubs = Rubrique::with(['articles' => fn ($q) => $q->published()->with(['rubrique', 'author', 'theme', 'cover'])->latestFirst()->limit(12)])->orderBy('position')->get()->keyBy('slug');
+            $rubs = Rubrique::with(['articles' => fn ($q) => $q->published()->with(['rubrique', 'author', 'theme', 'cover'])->bestFirst()->limit(12)])->orderBy('position')->get()->keyBy('slug');
             $featured = Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('is_featured', true)->latestFirst()->limit(5)->get();
             $factchecks = Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->whereNotNull('verdict')->latestFirst()->limit(1)->get();
-            $pub = $rubs->flatMap(fn ($r) => $r->articles)->concat($featured)->concat($factchecks)->unique('id')->sortBy([['published_at', 'desc'], ['id', 'desc']])->values();
+            $pub = $rubs->flatMap(fn ($r) => $r->articles)->concat($featured)->concat($factchecks)->unique('id')->sortBy([['noindex', 'asc'], ['published_at', 'desc'], ['id', 'desc']])->values();
             $hero = $pub->where('is_featured', true)->concat($pub->where('is_featured', false))->take(5)->values();
             $heroIds = $hero->pluck('id');
             $by = $pub->groupBy(fn ($a) => $a->rubrique?->slug);
@@ -37,7 +37,7 @@ class HomeController extends Controller
             };
             // Dernières publications : au plus deux par rubrique, pour montrer la diversité du média.
             $fresh = $pub->reject(fn ($a) => $heroIds->contains($a->id));
-            $mixed = $fresh->groupBy('rubrique_id')->flatMap(fn ($g) => $g->take(2))->sortBy([['published_at', 'desc'], ['id', 'desc']]);
+            $mixed = $fresh->groupBy('rubrique_id')->flatMap(fn ($g) => $g->take(2))->sortBy([['noindex', 'asc'], ['published_at', 'desc'], ['id', 'desc']]);
             $latest = $take($mixed->concat($fresh)->unique('id')->values(), 6);
             $flash = $take($by->get('actualites', collect()), 8);
             $talents = $take($by->get('talents', collect()), 4);

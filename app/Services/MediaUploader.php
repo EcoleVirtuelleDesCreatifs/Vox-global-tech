@@ -31,6 +31,19 @@ class MediaUploader
         return $limit <= 0 || memory_get_usage() + $need() < $limit;
     }
 
+    /** Enregistre l'image sous 100 Ko si la qualité le permet (jamais en dessous de 60). */
+    public static function encode(\GdImage $im, string $file, int $target = 100 * 1024): void
+    {
+        $webp = strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'webp';
+        foreach ([80, 74, 67, 60] as $quality) {
+            $webp ? imagewebp($im, $file, $quality) : imagejpeg($im, $file, $quality);
+            clearstatcache(true, $file);
+            if (filesize($file) <= $target) {
+                break;
+            }
+        }
+    }
+
     public function store(UploadedFile $file, ?User $user = null, ?string $alt = null): Media
     {
         $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension());
@@ -42,7 +55,7 @@ class MediaUploader
 
         if ($isImage && function_exists('imagecreatefromstring') && self::fitsInMemory($file->getRealPath()) && ($src = @imagecreatefromstring(file_get_contents($file->getRealPath())))) {
             [$w, $h] = [imagesx($src), imagesy($src)];
-            $max = 2000;
+            $max = 1600; // plus grande largeur affichée sur le site
             if (max($w, $h) > $max) {
                 $scale = $max / max($w, $h);
                 $nw = max(1, (int) round($w * $scale));
@@ -56,7 +69,7 @@ class MediaUploader
             $path = $dir.'/'.$name;
             \Storage::disk('public')->makeDirectory($dir);
             $full = \Storage::disk('public')->path($path);
-            function_exists('imagewebp') ? imagewebp($src, $full, 82) : imagejpeg($src, $full, 84);
+            self::encode($src, $full);
             foreach ([480, 960] as $width) {
                 if ($width >= $w) continue;
                 $height = max(1, (int) round($h * $width / $w));
@@ -64,7 +77,7 @@ class MediaUploader
                 imagealphablending($thumb, false); imagesavealpha($thumb, true);
                 imagecopyresampled($thumb, $src, 0, 0, 0, 0, $width, $height, $w, $h);
                 $variant = $dir.'/'.pathinfo($name, PATHINFO_FILENAME).'-'.$width.'.'.pathinfo($name, PATHINFO_EXTENSION);
-                function_exists('imagewebp') ? imagewebp($thumb, \Storage::disk('public')->path($variant), 78) : imagejpeg($thumb, \Storage::disk('public')->path($variant), 80);
+                self::encode($thumb, \Storage::disk('public')->path($variant));
                 imagedestroy($thumb);
                 $variants[$width] = $variant;
             }

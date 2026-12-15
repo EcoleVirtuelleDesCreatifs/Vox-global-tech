@@ -20,6 +20,11 @@ class EnsureActiveStaff
             return redirect()->route('admin.login')->withErrors(['email' => 'Ce compte est désactivé. Contactez un administrateur.']);
         }
 
-        return $next($request);
+        $response = $next($request);
+        if (! $request->isMethodSafe() && ! $request->routeIs('admin.articles.preview')) {
+            \App\Support\SiteCache::flush(); // toute action de la rédaction rafraîchit les pages publiques
+        }
+
+        return $response;
     }
 }

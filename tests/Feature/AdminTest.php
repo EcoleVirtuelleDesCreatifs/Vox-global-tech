@@ -29,7 +29,7 @@ class AdminTest extends TestCase
     {
         $this->post(route('admin.login.post'), ['email' => 'admin@voxtechglobal.com', 'password' => 'mauvais'])->assertSessionHasErrors('email');
         $this->assertGuest();
-        $this->post(route('admin.login.post'), ['email' => 'admin@voxtechglobal.com', 'password' => 'VoxTech@2026'])->assertRedirect(route('admin.dashboard'));
+        $this->post(route('admin.login.post'), ['email' => 'admin@voxtechglobal.com', 'password' => 'Essai-Local-2026'])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($this->admin());
         $this->post(route('admin.logout'))->assertRedirect(route('admin.login'));
         $this->assertGuest();
@@ -46,7 +46,7 @@ class AdminTest extends TestCase
     public function test_login_from_new_device_sends_security_alert(): void
     {
         Mail::fake();
-        $cred = ['email' => 'admin@voxtechglobal.com', 'password' => 'VoxTech@2026'];
+        $cred = ['email' => 'admin@voxtechglobal.com', 'password' => 'Essai-Local-2026'];
         $this->withHeader('User-Agent', 'Navigateur-A')->post(route('admin.login.post'), $cred);
         $this->post(route('admin.logout'));
         Mail::fake(); // on repart d'une boîte vide : l'appareil A est désormais connu
@@ -197,7 +197,7 @@ class AdminTest extends TestCase
         $me = $this->admin();
         $this->actingAs($me)->put(route('admin.profile.update'), ['name' => $me->name, 'email' => $me->email, 'current_password' => 'faux', 'password' => 'NouveauMotDePasse2026', 'password_confirmation' => 'NouveauMotDePasse2026'])
             ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.profile.update'), ['name' => $me->name, 'email' => $me->email, 'current_password' => 'VoxTech@2026', 'password' => 'NouveauMotDePasse2026', 'password_confirmation' => 'NouveauMotDePasse2026'])
+        $this->put(route('admin.profile.update'), ['name' => $me->name, 'email' => $me->email, 'current_password' => 'Essai-Local-2026', 'password' => 'NouveauMotDePasse2026', 'password_confirmation' => 'NouveauMotDePasse2026'])
             ->assertSessionHas('ok');
         Mail::assertSent(VoxMail::class, fn ($m) => str_contains($m->mailSubject, 'mot de passe'));
     }

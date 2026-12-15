@@ -30,7 +30,7 @@ class AuditCorrectionsTest extends TestCase
     public function test_out_of_range_pages_are_not_found_and_titles_are_unique(): void
     {
         $this->get('/rubrique/talents?page=9999')->assertNotFound();
-        $this->get('/rubrique/talents?sous=bidon')->assertOk()->assertSee('noindex', false);
+        $this->get('/rubrique/talents?sous=bidon')->assertRedirect('/rubrique/talents')->assertStatus(301);
     }
 
     public function test_emails_render_with_the_configured_theme(): void

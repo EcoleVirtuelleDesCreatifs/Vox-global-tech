@@ -3,7 +3,7 @@
 <article class="ap">
   <header class="wrap ap-head">
     <nav class="crumbs" aria-label="Fil d’Ariane"><a href="{{ route('home') }}">Accueil</a>@if ($article->rubrique)<span>/</span><a href="{{ route('rubrique', $article->rubrique) }}">{{ $article->rubrique->name }}</a>@endif
-      @if ($article->sub && $article->rubrique)<span>/</span><a href="{{ route('rubrique', [$article->rubrique, 'sous' => $article->sub]) }}" class="crumb-btn">{{ $article->sub }}</a>@endif</nav>
+      @if ($article->sub && $article->rubrique)<span>/</span><a href="{{ $article->rubrique->subUrl($article->sub) }}" class="crumb-btn">{{ $article->sub }}</a>@endif</nav>
     <p class="ap-kicker"><span class="nature {{ $article->nature === 'Opinion' ? 'op' : '' }}">{{ $article->label() }}</span>@if ($article->theme)<span class="sep">·</span><a href="{{ route('theme', $article->theme) }}">{{ $article->theme->name }}</a>@endif @if ($article->country)<span class="sep">·</span><span>{{ $article->country }}</span>@endif</p>
     @if ($preview)<p class="preview-note" role="status">Aperçu réservé à la rédaction : cet article est {{ $article->status === 'programmé' ? 'programmé pour le '.fr_date($article->published_at).' à '.$article->published_at->format('H\hi') : 'en '.$article->status }} et n’est pas visible des lecteurs. <a href="{{ route('admin.articles.edit', $article->id) }}">Modifier</a></p>@endif
     <h1>{{ $article->title }}</h1>
@@ -13,13 +13,13 @@
     <div class="ap-by">
       <span class="av" aria-hidden="true">{{ initials($article->author?->name ?? 'VTG') }}</span>
       <div>@if ($article->author)<a href="{{ route('auteur', $article->author) }}" class="by-name" rel="author">{{ $article->author->name }}</a>@else<span class="by-name">La rédaction</span>@endif
-        <div class="meta">Publié le <time datetime="{{ $article->published_at?->toAtomString() }}">{{ fr_date($article->published_at) }}</time>@if ($article->updated_at && $article->published_at && $article->updated_at->gt($article->published_at->copy()->addDay())) · Mis à jour le <time datetime="{{ $article->updated_at->toAtomString() }}">{{ fr_date($article->updated_at) }}</time>@endif · {{ $article->read_time }} min de lecture</div></div>
+        <div class="meta">Publié le <time datetime="{{ $article->published_at?->toAtomString() }}">{{ fr_date($article->published_at) }}</time>@if ($article->event_date && ! $article->event_date->isSameDay($article->published_at)) · Information du <time datetime="{{ $article->event_date->toDateString() }}">{{ fr_date($article->event_date) }}</time>@endif @if ($article->updated_at && $article->published_at && $article->updated_at->gt($article->published_at->copy()->addDay())) · Mis à jour le <time datetime="{{ $article->updated_at->toAtomString() }}">{{ fr_date($article->updated_at) }}</time>@endif · {{ $article->read_time }} min de lecture</div></div>
       <button class="ap-share" type="button" data-share data-title="{{ $article->title }}" data-url="{{ $article->url() }}">{!! svg_icon('link') !!}<span>Partager</span></button>
     </div>
     @if ($article->status === 'brouillon')<p class="draft-note">Brouillon : cet article n’est pas visible par les lecteurs.</p>@endif
   </header>
   <figure class="wrap">@include('partials.visual', ['a' => $article, 'size' => 'hero'])
-    @if ($article->cover && ($article->cover->caption || $article->cover->credit))<figcaption class="meta py-2">{{ $article->cover->caption }} @if ($article->cover->credit) Photo : @if ($article->cover->source_url)<a href="{{ $article->cover->source_url }}" target="_blank" rel="noopener noreferrer">{{ $article->cover->credit }}</a>@else{{ $article->cover->credit }}@endif @endif @if ($article->cover->license) · {{ $article->cover->license }}@endif</figcaption>@endif
+    @if ($article->cover && ($article->cover->caption || $article->cover->credit))<figcaption class="meta py-2">{{ $article->coverIsIllustration() ? 'Photo d’illustration.' : $article->cover->caption }} @if ($article->cover->credit) Photo : @if ($article->cover->source_url)<a href="{{ $article->cover->source_url }}" target="_blank" rel="noopener noreferrer">{{ $article->cover->credit }}</a>@else{{ $article->cover->credit }}@endif @endif @if ($article->cover->license) · {{ $article->cover->license }}@endif</figcaption>@endif
   </figure>
   <div class="wrap ap-grid">
     @php($toc = $article->toc())
@@ -52,6 +52,7 @@
           @if ($i === 1 && count($blocks) > 3)@include('partials.ad', ['pos' => 'inarticle'])@endif
         @endforeach
       </div>
+      @if ($article->mentionsFounder())<p class="disclose"><b>Transparence :</b> l’École Virtuelle des Créatifs (EVC), citée dans cet article, est à l’origine de VOX TECH GLOBAL.</p>@endif
       @if ($article->sources)<section class="sources"><h2>Sources</h2><ul>@foreach ($article->sources as $s)<li>@if (preg_match('~^(.*?)\s*[—–]\s*(https://[^\s]+)$~u', $s, $source))<a href="{{ $source[2] }}" target="_blank" rel="noopener noreferrer">{{ $source[1] }}</a>@else{{ $s }}@endif</li>@endforeach</ul></section>@endif
       @php($u = urlencode($article->url()))
       <nav class="share-end" aria-label="Partager cet article"><strong>Partager</strong>
@@ -109,6 +110,10 @@
     <header class="bh small"><div><h2>Sur le même sujet</h2></div></header>
     <div class="grid-3">@foreach ($related as $a)@include('partials.card', ['a' => $a])@endforeach</div>
   </section>
+  @endif
+  @if ($more->count())
+  <nav class="wrap block more-in" aria-labelledby="more-t"><h2 id="more-t">Aussi dans {{ $article->rubrique?->name }}</h2>
+    <ul>@foreach ($more as $a)<li><a href="{{ $a->url() }}">{{ $a->title }}</a></li>@endforeach</ul></nav>
   @endif
 </article>
 @endsection

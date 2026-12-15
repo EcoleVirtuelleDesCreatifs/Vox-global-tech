@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\LeakedPassword;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +23,9 @@ class AuthController extends Controller
     public function authenticate(Request $r)
     {
         $cred = $r->validate(['email' => 'required|email', 'password' => 'required'], ['required' => 'Ce champ est obligatoire.', 'email' => 'E-mail invalide.']);
+        if (LeakedPassword::is($cred['password'])) {
+            return back()->withErrors(['email' => 'Ce mot de passe a été publié sur Internet et n’est plus accepté. Cliquez sur « Mot de passe oublié », ou lancez « php artisan vox:mot-de-passe » dans le terminal de l’hébergement.'])->onlyInput('email');
+        }
         if (! Auth::attempt($cred + ['active' => true], $r->boolean('remember'))) {
             return back()->withErrors(['email' => 'Identifiants incorrects ou compte désactivé.'])->onlyInput('email');
         }
@@ -92,7 +96,7 @@ class AuthController extends Controller
     {
         $r->validate([
             'token' => 'required', 'email' => 'required|email',
-            'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers(), LeakedPassword::rule()],
         ], ['password.confirmed' => 'Les deux mots de passe ne correspondent pas.', 'password.min' => '8 caractères minimum.']);
 
         $status = Password::broker(User::passwordBroker(User::where('email', $r->input('email'))->first()))->reset($r->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {

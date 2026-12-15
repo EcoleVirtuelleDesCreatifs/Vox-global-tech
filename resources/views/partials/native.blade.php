@@ -2,6 +2,7 @@
   $natives = ($runningAds ?? collect())->get('native', collect());
   $nSlot = $natives->isNotEmpty() ? \Illuminate\Support\Facades\Cache::remember('vox.slots', 3600, fn () => \App\Models\AdSlot::all()->keyBy('code'))->get('native') : null;
   $n = $nSlot ? $nSlot->arrange($natives)->first() : $natives->first();
+  if ($n && setting('ads_on')) request()->attributes->set('vox.ads', [...request()->attributes->get('vox.ads', []), $n->id]);
   if ($n && setting('ads_on') && ! request()->attributes->get('vox.bot') && ! auth()->check()) { \App\Models\Campaign::whereKey($n->id)->increment('impressions'); }
 @endphp
 @if ($n && setting('ads_on'))

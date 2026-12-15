@@ -3,6 +3,7 @@
   $s = $slotInfo[$pos] ?? null;
   $ads = $s ? $s->arrange(($runningAds ?? collect())->get($pos, collect())) : collect();
   $c = $ads->first();
+  if ($c) request()->attributes->set('vox.ads', [...request()->attributes->get('vox.ads', []), $c->id]);
   if ($c && ! request()->attributes->get('vox.bot') && ! auth()->check()) { \App\Models\Campaign::whereKey($c->id)->increment('impressions'); }
   $px = $s?->pixels();
   $hasImg = $ads->contains(fn ($a) => $a->hasVisual());

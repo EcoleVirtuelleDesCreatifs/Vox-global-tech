@@ -72,7 +72,7 @@ php artisan serve
 ```
 
 - Site : <http://localhost:8000>
-- Administration : <http://localhost:8000/admin> — `admin@voxtechglobal.com` / `VoxTech@2026` (modifiable via `ADMIN_EMAIL` / `ADMIN_PASSWORD` avant le seed). **Changez ce mot de passe dès la première connexion** (Mon profil).
+- Administration : <http://localhost:8000/admin> — le compte vient de `ADMIN_EMAIL` / `ADMIN_PASSWORD` (dans `.env`, avant le seed). Sans `ADMIN_PASSWORD`, un mot de passe aléatoire est créé et affiché une seule fois dans le terminal. Pour le changer : `php artisan vox:mot-de-passe`.
 
 Le seeder importe tous les contenus de la maquette (36 articles, auteurs, rubriques, dossiers, bibliothèque, campagnes…) et, si `SEED_DEMO_STATS=true`, 90 jours d'audience de démonstration. Avant la mise en ligne : **Admin › Réglages › Données › Remettre les statistiques à zéro**.
 

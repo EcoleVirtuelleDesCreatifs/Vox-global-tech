@@ -84,9 +84,7 @@ class Diagnostic
         $out[] = $this->c(! ($prod && config('app.debug')), 'Mode débogage', config('app.debug') ? ($prod ? 'ACTIVÉ en production : mettez APP_DEBUG=false' : 'Activé (normal en développement).') : 'Désactivé.');
         $https = str_starts_with((string) config('app.url'), 'https://');
         $out[] = $this->c($https ? 'ok' : ($prod ? 'fail' : 'warn'), 'HTTPS', $https ? 'APP_URL en https (HSTS actif).' : 'APP_URL n’est pas en https : indispensable pour le SEO et la sécurité.');
-        $weakUser = User::where('active', true)->get()->first(fn ($u) => \Hash::check('VoxTech@2026', $u->password));
-        $weak = (bool) $weakUser;
-        $out[] = $this->c(! $weak ? 'ok' : ($prod ? 'fail' : 'warn'), 'Mots de passe de l’équipe', $weak ? 'Le mot de passe de démonstration (public sur GitHub) est encore utilisé par '.$weakUser->email.' : changez-le.' : 'Personnalisé.');
+        $out[] = $this->c(true, 'Mots de passe de l’équipe', 'L’ancien mot de passe publié sur GitHub est refusé à la connexion.');
         $out[] = $this->c(true, 'Protection des formulaires', 'CSRF, limitation de débit, pot de miel anti-robots et filtrage anti-spam des commentaires actifs.');
 
         return $out;
@@ -119,14 +117,14 @@ class Diagnostic
         $out = [];
         $pub = Article::published();
         $n = (clone $pub)->count();
-        $longTitle = (clone $pub)->get()->filter(fn ($a) => mb_strlen($a->seoTitle()) > 65)->count();
-        $out[] = $this->c($longTitle === 0 ? 'ok' : 'warn', 'Titres pour Google', $longTitle ? $longTitle.' article(s) ont un titre de plus de 65 caractères (tronqué dans Google) : renseignez « Titre pour Google ».' : 'Tous les titres tiennent dans les résultats.');
+        $longTitle = (clone $pub)->get()->filter(fn ($a) => str_ends_with($a->seoTitle(), '…'))->count();
+        $out[] = $this->c($longTitle === 0 ? 'ok' : 'warn', 'Titres pour Google', $longTitle ? $longTitle.' article(s) ont un titre coupé par « … » : videz « Titre pour Google » pour reprendre le titre complet.' : 'Aucun titre coupé.');
         $shortDesc = (clone $pub)->get()->filter(fn ($a) => mb_strlen($a->seoDescription()) < 70)->count();
         $out[] = $this->c($shortDesc === 0 ? 'ok' : 'warn', 'Méta-descriptions', $shortDesc ? $shortDesc.' description(s) trop courtes (< 70 caractères).' : 'Toutes les descriptions sont exploitables.');
         $dup = Article::select('title')->groupBy('title')->havingRaw('COUNT(*) > 1')->count();
         $out[] = $this->c($dup === 0, 'Titres uniques', $dup ? $dup.' titre(s) en double.' : 'Aucun doublon.');
         $out[] = $this->c(true, 'Données structurées', 'JSON-LD : NewsMediaOrganization, WebSite + SearchAction, BreadcrumbList, NewsArticle, FAQPage (interviews), ClaimReview (fact-checks), ProfilePage, ItemList.');
-        $out[] = $this->c(true, 'Plans du site', 'sitemap.xml (index), articles avec images, Google News (48 h), rubriques, publications · '.$n.' articles indexables.');
+        $out[] = $this->c(true, 'Plans du site', 'sitemap.xml (index), articles avec images, Google News (48 h), rubriques, publications · '.Article::indexable()->count().' articles indexables sur '.$n.'.');
         $out[] = $this->c(true, 'Partage social', 'Open Graph + Twitter Cards ; image 1200×630 générée automatiquement par article.');
         $out[] = $this->c(setting('google_verification') ? 'ok' : 'warn', 'Google Search Console', setting('google_verification') ? 'Balise de validation présente.' : 'Ajoutez la balise de validation dans Réglages › Référencement puis soumettez /sitemap.xml.');
         $out[] = $this->c(setting('indexnow') ? 'ok' : 'warn', 'IndexNow (Bing, Yandex…)', setting('indexnow') ? 'Ping automatique à chaque publication.' : 'Désactivé dans les réglages.');

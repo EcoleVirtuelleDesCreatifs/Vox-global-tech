@@ -51,6 +51,9 @@ class FormController extends Controller
             'status' => $spammy ? 'spam' : (setting('moderate') ? 'en attente' : 'approuvé'),
             'ip' => hash('sha256', $r->ip().config('app.key')),
         ]);
+        if ($comment->status === 'approuvé') {
+            \App\Support\SiteCache::flush();
+        }
         if (setting('notify_comments') && $comment->status === 'en attente') {
             Notifier::send(Notifier::staff('email_redaction', ['Administrateur', 'Rédacteur en chef']), new VoxMail(
                 'Nouveau commentaire à modérer · '.$article->title,

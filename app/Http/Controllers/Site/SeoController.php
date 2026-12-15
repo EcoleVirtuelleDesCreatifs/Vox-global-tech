@@ -39,8 +39,8 @@ class SeoController extends Controller
     {
         // Une section vide est signalée en erreur par Search Console : on ne la déclare pas
         $parts = array_filter(['pages', 'articles', 'news', 'taxonomies', 'publications'], fn ($p) => match ($p) {
-            'articles' => Article::published()->exists(),
-            'news' => Article::published()->where('published_at', '>=', now()->subHours(48))->exists(),
+            'articles' => Article::indexable()->exists(),
+            'news' => Article::indexable()->where('published_at', '>=', now()->subHours(48))->exists(),
             'publications' => Publication::exists(),
             default => true,
         });
@@ -73,7 +73,7 @@ class SeoController extends Controller
                 }
                 break;
             case 'articles':
-                Article::published()->with('cover')->latestFirst()->select(['id', 'slug', 'updated_at', 'published_at', 'title', 'cover_id'])->chunk(500, function ($chunk) use (&$urls) {
+                Article::indexable()->with('cover')->latestFirst()->select(['id', 'slug', 'updated_at', 'published_at', 'title', 'cover_id'])->chunk(500, function ($chunk) use (&$urls) {
                     foreach ($chunk as $a) {
                         $urls[] = [$a->url(), $a->updated_at ?? $a->published_at, 'weekly', '0.8', $a->cover?->url() ?: route('og.article', $a), $a->title];
                     }
@@ -81,17 +81,17 @@ class SeoController extends Controller
                 break;
             case 'news': // Google News : articles des 48 dernières heures
                 $news = true;
-                foreach (Article::published()->where('published_at', '>=', now()->subHours(48))->latestFirst()->limit(1000)->get() as $a) {
+                foreach (Article::indexable()->where('published_at', '>=', now()->subHours(48))->latestFirst()->limit(1000)->get() as $a) {
                     $urls[] = [$a->url(), $a->published_at, null, null, null, $a->title, $a->published_at];
                 }
                 break;
             case 'taxonomies':
-                $live = fn ($q) => $q->published();
-                $subs = Article::published()->whereNotNull('sub')->selectRaw('rubrique_id, sub, MAX(updated_at) as m')->groupBy('rubrique_id', 'sub')->get()->groupBy('rubrique_id');
+                $live = fn ($q) => $q->indexable();
+                $subs = Article::indexable()->whereNotNull('sub')->selectRaw('rubrique_id, sub, MAX(updated_at) as m')->groupBy('rubrique_id', 'sub')->get()->groupBy('rubrique_id');
                 foreach (Rubrique::orderBy('position')->get() as $r) {
                     $urls[] = [route('rubrique', $r), Article::published()->where('rubrique_id', $r->id)->max('updated_at'), 'daily', '0.8'];
                     foreach ($subs->get($r->id, collect()) as $s) {
-                        if (in_array($s->sub, $r->subs ?? [], true)) $urls[] = [route('rubrique', [$r, 'sous' => $s->sub]), $s->m, 'weekly', '0.6'];
+                        if (in_array($s->sub, $r->subs ?? [], true)) $urls[] = [$r->subUrl($s->sub), $s->m, 'weekly', '0.6'];
                     }
                 }
                 foreach (Theme::whereHas('articles', $live)->get() as $t) $urls[] = [route('theme', $t), null, 'daily', '0.6'];
@@ -143,7 +143,7 @@ class SeoController extends Controller
                 $out .= "\n## Dossiers spéciaux\n\n";
                 foreach ($dossiers as $d) $out .= $link($d->title, route('dossier', $d), $d->chapo);
             }
-            $recent = Article::published()->latestFirst()->limit(40)->get();
+            $recent = Article::indexable()->latestFirst()->limit(40)->get();
             $facts = Article::published()->whereNotNull('verdict')->latestFirst()->limit(10)->get();
             if ($facts->isNotEmpty()) {
                 $out .= "\n## Vérification des faits\n\n";
@@ -172,7 +172,7 @@ class SeoController extends Controller
     {
         $txt = Cache::remember('vox.llms.full', 900, function () {
             $out = '# '.setting('name')." — texte intégral des articles récents\n\n> ".setting('seo_description')."\n\n";
-            foreach (Article::published()->with(['rubrique', 'author', 'theme'])->latestFirst()->limit(40)->get() as $a) {
+            foreach (Article::indexable()->with(['rubrique', 'author', 'theme'])->latestFirst()->limit(40)->get() as $a) {
                 $out .= "\n---\n\n".$a->toMarkdown()."\n";
             }
 
@@ -184,7 +184,7 @@ class SeoController extends Controller
 
     public function rss(?Rubrique $rubrique = null)
     {
-        $articles = Article::published()->with(['rubrique', 'author', 'cover'])->when($rubrique, fn ($q) => $q->where('rubrique_id', $rubrique->id))->latestFirst()->limit(30)->get();
+        $articles = Article::indexable()->with(['rubrique', 'author', 'cover'])->when($rubrique, fn ($q) => $q->where('rubrique_id', $rubrique->id))->latestFirst()->limit(30)->get();
         $title = setting('name').($rubrique ? ' · '.$rubrique->name : '');
         $link = $rubrique ? route('rubrique', $rubrique) : route('home');
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/"><channel>';
@@ -205,7 +205,7 @@ class SeoController extends Controller
 
     public function jsonFeed()
     {
-        $items = Article::published()->with(['author', 'rubrique', 'cover'])->latestFirst()->limit(30)->get()->map(fn ($a) => [
+        $items = Article::indexable()->with(['author', 'rubrique', 'cover'])->latestFirst()->limit(30)->get()->map(fn ($a) => [
             'id' => $a->url(), 'url' => $a->url(), 'title' => $a->title, 'summary' => $a->chapo, 'content_text' => $a->plainText(),
             'image' => $a->cover?->url() ?: route('og.article', $a), 'date_published' => $a->published_at->toAtomString(), 'date_modified' => optional($a->updated_at)->toAtomString(),
             'authors' => [['name' => $a->author?->name, 'url' => $a->author?->url()]], 'tags' => array_values(array_filter(array_merge([$a->rubrique?->name], $a->tags ?? []))),

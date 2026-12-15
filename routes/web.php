@@ -43,11 +43,12 @@ Route::controller(Site\TrackingController::class)->group(function () {
 | Site public
 |--------------------------------------------------------------------------
 */
-Route::middleware(['maintenance', 'track'])->group(function () {
+Route::middleware(['maintenance', 'track', 'pagecache'])->group(function () {
     Route::get('/', [Site\HomeController::class, 'index'])->name('home');
 
     Route::controller(Site\ListingController::class)->group(function () {
         Route::get('/rubrique/{rubrique}', 'rubrique')->name('rubrique');
+        Route::get('/rubrique/{rubrique}/{sousRubrique}', 'rubrique')->where('sousRubrique', '[a-z0-9-]+')->name('rubrique.sub');
         Route::get('/theme/{theme}', 'theme')->name('theme');
         Route::get('/auteur/{author}', 'author')->name('auteur');
         Route::get('/dossiers', 'dossiers')->name('dossiers');

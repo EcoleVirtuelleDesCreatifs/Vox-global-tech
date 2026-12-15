@@ -16,6 +16,15 @@ class Rubrique extends Model
 
     public function url(): string { return route('rubrique', $this); }
 
+    public function subUrl(string $sub): string { return route('rubrique.sub', [$this, \Illuminate\Support\Str::slug($sub)]); }
+
+    /** Nom d'une sous-rubrique à partir de son adresse (« femmes-dans-la-tech »). */
+    public function subFromSlug(string $slug): ?string
+    {
+        return collect($this->subs ?? [])->merge(Article::published()->where('rubrique_id', $this->id)->whereNotNull('sub')->distinct()->pluck('sub'))
+            ->first(fn ($s) => \Illuminate\Support\Str::slug($s) === $slug);
+    }
+
     /** Sous-rubriques contenant au moins un article publié : les autres ne sont pas proposées aux lecteurs. */
     public function liveSubs(): array
     {

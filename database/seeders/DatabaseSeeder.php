@@ -63,7 +63,8 @@ class DatabaseSeeder extends Seeder
         }
 
         // ---- Comptes : l'administrateur principal vient du .env ----
-        $password = env('ADMIN_PASSWORD', 'VoxTech@2026');
+        $password = env('ADMIN_PASSWORD') ?: \Illuminate\Support\Str::password(16, symbols: false);
+        if (! env('ADMIN_PASSWORD')) $this->command?->warn('Mot de passe administrateur généré : '.$password);
         foreach ($extra['users'] as $u) {
             $email = $u['id'] === 1 ? env('ADMIN_EMAIL', 'admin@voxtechglobal.com') : str_replace('@exemple.com', '@voxtechglobal.com', $u['email']);
             $author = Author::where('name', $u['name'])->first();

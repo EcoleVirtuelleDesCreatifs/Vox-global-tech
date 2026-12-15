@@ -17,9 +17,17 @@ use Illuminate\Support\Str;
 
 class ListingController extends Controller
 {
-    public function rubrique(Request $r, Rubrique $rubrique, Seo $seo)
+    public function rubrique(Request $r, Rubrique $rubrique, Seo $seo, ?string $sousRubrique = null)
     {
-        $sub = (string) $r->query('sous', '');
+        // Ancienne adresse ?sous=Femmes dans la Tech → /rubrique/talents/femmes-dans-la-tech
+        if ($old = trim((string) $r->query('sous', ''))) {
+            $known = $rubrique->subFromSlug(Str::slug($old));
+            $rest = http_build_query($r->except('sous'));
+
+            return redirect()->to(($known ? $rubrique->subUrl($known) : $rubrique->url()).($rest ? '?'.$rest : ''), 301);
+        }
+        $sub = $sousRubrique ? $rubrique->subFromSlug($sousRubrique) : '';
+        abort_if($sub === null, 404);
         $themeSlug = (string) $r->query('theme', '');
         $sort = $r->query('tri') === 'populaires' ? 'populaires' : 'recents';
 
@@ -38,12 +46,12 @@ class ListingController extends Controller
         $title = $rubrique->name.($sub ? ' · '.$sub : '');
         $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
         $seo->title($page.$title)->description($page.($sub ? $sub.' : ' : '').($rubrique->description ?: $rubrique->promise));
-        $seo->canonical = route('rubrique', [$rubrique, 'sous' => $sub ?: null, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
-        if ($themeSlug || $sort !== 'recents' || ($sub && $articles->total() === 0)) {
+        $seo->canonical = ($sub ? $rubrique->subUrl($sub) : $rubrique->url()).($articles->currentPage() > 1 ? '?page='.$articles->currentPage() : '');
+        if ($themeSlug || $sort !== 'recents' || ($sub && ! Article::indexable()->where('rubrique_id', $rubrique->id)->where('sub', $sub)->exists())) {
             $seo->robots = 'noindex, follow';
         }
         $seo->rss = route('feed.rubrique', $rubrique);
-        $seo->crumbs([['Accueil', route('home')], [$rubrique->name, route('rubrique', $rubrique)]]);
+        $seo->crumbs([['Accueil', route('home')], [$rubrique->name, route('rubrique', $rubrique)], ...($sub ? [[$sub, $rubrique->subUrl($sub)]] : [])]);
         $seo->add($this->itemList($articles->getCollection(), $rubrique->name));
 
         return view('site.listing', [
@@ -66,7 +74,7 @@ class ListingController extends Controller
         $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
         $seo->title($page.$theme->name.' : talents, innovations et actualités')->description($page.'Tous les contenus de '.setting('name').' sur la thématique '.$theme->name.' : portraits, innovations documentées, startups et décryptages.');
         $seo->canonical = route('theme', [$theme, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
-        if ($rubSlug || $sort !== 'recents' || $articles->total() === 0) {
+        if ($rubSlug || $sort !== 'recents' || ! Article::indexable()->where('theme_id', $theme->id)->exists()) {
             $seo->robots = 'noindex, follow';
         }
         $seo->crumbs([['Accueil', route('home')], ['Thématiques', null], [$theme->name, route('theme', $theme)]]);

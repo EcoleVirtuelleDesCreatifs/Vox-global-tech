@@ -100,6 +100,9 @@
         @if ($a->cover)<p class="note mt-2 mb-0">{{ $a->cover->width }} × {{ $a->cover->height }} px · {{ ko($a->cover->size) }}<br><a href="{{ route('admin.media', ['m' => $a->cover_id]) }}">Modifier le texte alternatif, le crédit et la légende</a></p>@endif</div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="e-u" name="is_featured" value="1" @checked(old('is_featured', $a->is_featured))><label class="form-check-label" for="e-u">Mettre à la une</label></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="e-sp" name="is_sponsored" value="1" @checked(old('is_sponsored', $a->is_sponsored))><label class="form-check-label" for="e-sp">Contenu sponsorisé (mention « Partenariat »)</label></div>
+      <input type="hidden" name="indexable" value="0"><div class="form-check"><input class="form-check-input" type="checkbox" id="e-ix" name="indexable" value="1" @checked(old('indexable', ! $a->noindex))><label class="form-check-label" for="e-ix">Proposer cet article à Google</label></div>
+      @if ($a->noindex)<p class="note mb-2">Brève courte, masquée de Google pour l’instant. Enrichissez-la (contexte ivoirien, chiffres, citation, photo propre), puis cochez cette case.</p>@endif
+      <div class="mb-2"><label class="form-label" for="e-ev">Date de l’information (facultatif)</label><input id="e-ev" type="date" name="event_date" class="form-control" value="{{ old('event_date', $a->event_date?->format('Y-m-d')) }}"><p class="note mb-0">À remplir si l’événement est plus ancien que la mise en ligne.</p></div>
       <div class="fiche-edit">
         <h2 class="h-sm">Référencement (SEO) et partage</h2>
         <div class="row g-3">

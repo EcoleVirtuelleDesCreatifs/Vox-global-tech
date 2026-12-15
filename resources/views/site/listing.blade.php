@@ -1,8 +1,9 @@
 @extends('layouts.site', ['page' => $mode, 'activeRub' => $rub?->slug])
 @section('content')
 @php
-  $baseRoute = $mode === 'rubrique' ? route('rubrique', $rub) : route('theme', $theme);
-  $qs = fn (array $over) => $baseRoute.'?'.http_build_query(array_filter(array_merge(['sous' => $sub, $mode === 'rubrique' ? 'theme' : 'rubrique' => $filter, 'tri' => $sort === 'populaires' ? 'populaires' : null], $over)));
+  $baseRoute = $mode === 'rubrique' ? ($sub ? $rub->subUrl($sub) : $rub->url()) : route('theme', $theme);
+  $query = http_build_query(array_filter([$mode === 'rubrique' ? 'theme' : 'rubrique' => $filter, 'tri' => $sort === 'populaires' ? 'populaires' : null]));
+  $subLink = fn (?string $s) => ($s ? $rub->subUrl($s) : $rub->url()).($query ? '?'.$query : '');
   $items = $articles->getCollection();
   $sponsor = ($runningAds ?? collect())->get('sponsor')?->sortByDesc('weight')->first();
 @endphp
@@ -21,14 +22,13 @@
   @php($subs = $mode === 'rubrique' ? array_values(array_filter($rub->subs ?? [], fn ($s) => ($subCounts[$s] ?? 0) > 0 || $s === $sub)) : [])
   @if ($subs)
   <div class="chips chips-scroll" role="group" aria-label="Sous-rubriques" tabindex="0">
-    <a class="chip" href="{{ $qs(['sous' => null]) }}" aria-current="{{ $sub ? 'false' : 'true' }}">Tout</a>
+    <a class="chip" href="{{ $subLink(null) }}" aria-current="{{ $sub ? 'false' : 'true' }}">Tout</a>
     @foreach ($subs as $s)
-      <a class="chip" href="{{ $qs(['sous' => $s]) }}" aria-current="{{ $sub === $s ? 'true' : 'false' }}">{{ $s }} <span class="c">{{ $subCounts[$s] ?? 0 }}</span></a>
+      <a class="chip" href="{{ $subLink($s) }}" aria-current="{{ $sub === $s ? 'true' : 'false' }}">{{ $s }} <span class="c">{{ $subCounts[$s] ?? 0 }}</span></a>
     @endforeach
   </div>
   @endif
   <form class="filter-sel" method="GET" action="{{ $baseRoute }}" data-autosubmit>
-    @if ($sub)<input type="hidden" name="sous" value="{{ $sub }}">@endif
     @if ($mode === 'rubrique')
       <label for="f-theme" class="visually-hidden">Thématique</label>
       <select id="f-theme" name="theme" class="form-select"><option value="">Toutes les thématiques</option>@foreach ($themes as $t)<option value="{{ $t->slug }}" @selected($filter === $t->slug)>{{ $t->name }}</option>@endforeach</select>
@@ -54,7 +54,7 @@
       </div>
       {{ $articles->links() }}
     @else
-      <div class="empty"><p>Aucun contenu ne correspond à ces filtres pour l’instant.</p><a class="btn btn-ink" href="{{ $baseRoute }}">Tout afficher</a></div>
+      <div class="empty"><p>Aucun contenu ne correspond à ces filtres pour l’instant.</p><a class="btn btn-ink" href="{{ $mode === 'rubrique' ? $rub->url() : $baseRoute }}">Tout afficher</a></div>
     @endif
 
     @if ($mode === 'rubrique' && $rub->slug === 'campus')

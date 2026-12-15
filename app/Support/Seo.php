@@ -33,14 +33,14 @@ class Seo
     {
         $brand = ' | '.setting('name');
         // Titre long : il reste entier et perd la marque (Google affiche déjà le nom du site à part)
-        $this->title = $suffix && mb_strlen($title.$brand) <= 65 ? $title.$brand : ($suffix ? Str::limit($title, 90, '…', preserveWords: true) : $title);
+        $this->title = $suffix && mb_strlen($title.$brand) <= 65 ? $title.$brand : $title;
 
         return $this;
     }
 
     public function description(?string $text): static
     {
-        $this->description = Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags((string) $text))), 158, '…');
+        $this->description = Article::summary($text);
 
         return $this;
     }
@@ -139,6 +139,9 @@ class Seo
         $this->title($a->seoTitle());
         $this->description($a->seoDescription());
         $this->canonical = $a->url();
+        if ($a->noindex) {
+            $this->noindex();
+        }
         $this->image = OgImage::shareUrl($a); // JPG 1200×630 lisible par tous les réseaux
         $this->imageAlt = $a->cover?->alt;
         $this->markdown = route('article.md', $a);
@@ -158,11 +161,11 @@ class Seo
             'abstract' => $a->chapo,
             'image' => [array_filter(['@type' => 'ImageObject', 'url' => $a->cover?->url() ?: route('og.article', $a),
                 'width' => $a->cover?->width ?: 1200, 'height' => $a->cover?->height ?: 630,
-                'caption' => $a->cover?->caption, 'creditText' => $a->cover?->credit,
+                'caption' => $a->coverIsIllustration() ? null : $a->cover?->caption, 'creditText' => $a->cover?->credit,
                 'license' => $a->cover?->license === 'Unsplash License' ? 'https://unsplash.com/license' : null,
                 'acquireLicensePage' => $a->cover?->source_url])],
             'datePublished' => optional($a->published_at)->toAtomString(),
-            'dateModified' => optional($a->updated_at ?? $a->published_at)->toAtomString(),
+            'dateModified' => optional(max($a->updated_at, $a->published_at))->toAtomString(),
             'author' => [$this->person($a->author)],
             'publisher' => ['@id' => $this->siteUrl().'/#organization'],
             'isPartOf' => ['@id' => $this->siteUrl().'/#website'],
@@ -198,7 +201,7 @@ class Seo
             ]);
         }
         $this->meta['article:published_time'] = optional($a->published_at)->toAtomString();
-        $this->meta['article:modified_time'] = optional($a->updated_at)->toAtomString();
+        $this->meta['article:modified_time'] = optional(max($a->updated_at, $a->published_at))->toAtomString();
         $this->meta['article:section'] = $a->rubrique?->name;
         $this->meta['article:author'] = $a->author?->url();
 
