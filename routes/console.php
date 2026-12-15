@@ -36,10 +36,10 @@ Artisan::command('vox:admin', function () {
         return 1;
     }
     $name = trim((string) $this->ask('Nom affiché', 'Administration VOX TECH GLOBAL'));
-    $password = $this->secret('Mot de passe (12 caractères minimum, majuscule, minuscule, chiffre et symbole)');
+    $password = $this->secret('Mot de passe (8 caractères minimum, avec lettres et chiffres)');
     $validator = validator(['name' => $name, 'password' => $password], [
         'name' => ['required', 'string', 'max:80'],
-        'password' => ['required', \Illuminate\Validation\Rules\Password::min(12)->mixedCase()->numbers()->symbols()],
+        'password' => ['required', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers()],
     ]);
     if ($validator->fails()) {
         $this->error('Nom invalide ou mot de passe insuffisamment robuste. Aucun compte créé.');
@@ -167,4 +167,4 @@ Schedule::command('vox:campaigns')->dailyAt('07:30');
 Schedule::command('vox:weekly-report')->weeklyOn(1, '08:00');
 Schedule::command('vox:prune')->dailyAt('03:15');
 Schedule::command('queue:prune-failed --hours=168')->daily();
-Schedule::command('auth:clear-resets')->everyFifteenMinutes();
+Schedule::command('auth:clear-resets invitations')->everyFifteenMinutes();

@@ -56,6 +56,12 @@ class User extends Authenticatable
         return (bool) self::PERMISSIONS[$permission][1][$index];
     }
 
+    /** Lien valable 7 jours pour une invitation, 48 h pour un compte déjà utilisé. */
+    public static function passwordBroker(?self $user): string
+    {
+        return $user && ! $user->last_login_at ? 'invitations' : 'users';
+    }
+
     public function initials(): string
     {
         return initials($this->name);

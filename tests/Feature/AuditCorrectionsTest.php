@@ -108,4 +108,45 @@ class AuditCorrectionsTest extends TestCase
         $this->delete(route('admin.users.destroy', $u))->assertSessionHas('ok');
         $this->assertNull(User::find($u->id));
     }
+
+    public function test_invitation_lasts_seven_days_and_accepts_a_simple_password(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $this->actingAs($this->admin())->post(route('admin.users.invite'), ['name' => 'Invité', 'email' => 'sept@exemple.test', 'role' => 'Journaliste'])->assertSessionHas('ok');
+        auth()->logout();
+        $u = User::where('email', 'sept@exemple.test')->firstOrFail();
+        $token = null;
+        \Illuminate\Support\Facades\Notification::assertSentTo($u, \Illuminate\Auth\Notifications\ResetPassword::class, function ($n) use (&$token, $u) {
+            $token = $n->token;
+            $html = (string) $n->toMail($u)->render();
+            $this->assertStringContainsString('7 jours', $html);
+            $this->assertStringContainsString('ne fonctionne pas', $html);
+            $this->assertStringNotContainsString('having trouble', $html);
+
+            return true;
+        });
+        $form = fn ($p) => ['token' => $token, 'email' => $u->email, 'password' => $p, 'password_confirmation' => $p];
+        $this->travel(6)->days();
+        Artisan::call('auth:clear-resets', ['name' => 'invitations']);
+        foreach (['abc1234', 'abcdefgh', '12345678'] as $refused) {
+            $this->post(route('admin.password.update'), $form($refused))->assertSessionHasErrors('password');
+        }
+        $this->post(route('admin.password.update'), $form('abcd1234'))->assertRedirect(route('admin.dashboard'));
+        $this->assertAuthenticatedAs($u->fresh());
+    }
+
+    public function test_links_expire_after_their_own_delay(): void
+    {
+        $guest = User::create(['name' => 'N', 'email' => 'n@exemple.test', 'password' => 'x', 'role' => 'Journaliste', 'active' => true]);
+        $known = $this->admin();
+        $known->forceFill(['last_login_at' => now()])->save();
+        $try = function (User $u, int $days) {
+            $token = \Illuminate\Support\Facades\Password::broker(User::passwordBroker($u))->createToken($u);
+            $this->travel($days)->days();
+            $this->post(route('admin.password.update'), ['token' => $token, 'email' => $u->email, 'password' => 'abcd1234', 'password_confirmation' => 'abcd1234'])->assertSessionHasErrors('email');
+            $this->travelBack();
+        };
+        $try($guest, 8);
+        $try($known, 3);
+    }
 }

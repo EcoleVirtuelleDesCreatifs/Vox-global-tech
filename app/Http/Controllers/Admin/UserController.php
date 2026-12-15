@@ -29,10 +29,10 @@ class UserController extends Controller
     protected function sendLink(User $user): string
     {
         try {
-            return Password::sendResetLink(['email' => $user->email]);
+            return Password::broker(User::passwordBroker($user))->sendResetLink(['email' => $user->email]);
         } catch (Throwable $e) {
             Log::error('Invitation impossible : '.$e->getMessage(), ['user' => $user->id]);
-            Password::deleteToken($user); // sans cela, la nouvelle tentative serait refusée pendant une minute
+            Password::broker(User::passwordBroker($user))->deleteToken($user); // sans cela, la nouvelle tentative serait refusée pendant une minute
 
             return 'mail.failed';
         }
@@ -101,8 +101,8 @@ class UserController extends Controller
         $d = $r->validate(['name' => 'required|string|max:100', 'email' => ['required', 'email', Rule::unique('users')->ignore($u->id)],
             'bio' => 'nullable|string|max:600', 'same_as' => 'nullable|string|max:800',
             'current_password' => 'nullable|required_with:password|current_password',
-            'password' => ['nullable', 'confirmed', PasswordRule::min(12)->letters()->numbers()]],
-            ['current_password.current_password' => 'Mot de passe actuel incorrect.', 'password.confirmed' => 'La confirmation ne correspond pas.']);
+            'password' => ['nullable', 'confirmed', PasswordRule::min(8)->letters()->numbers()]],
+            ['current_password.current_password' => 'Mot de passe actuel incorrect.', 'password.confirmed' => 'La confirmation ne correspond pas.', 'password.min' => '8 caractères minimum.']);
         $u->fill(['name' => $d['name'], 'email' => $d['email']]);
         if (! empty($d['password'])) $u->password = $d['password'];
         $u->save();

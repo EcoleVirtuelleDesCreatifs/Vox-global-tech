@@ -62,7 +62,7 @@ class AppServiceProvider extends ServiceProvider
                 ->greeting('Bonjour '.$user->name.',')
                 ->line($invite ? 'Vous êtes invité·e à rejoindre l’espace d’administration de '.setting('name').' avec le rôle « '.$user->role.' ».' : 'Vous avez demandé à réinitialiser le mot de passe de votre compte.')
                 ->action($invite ? 'Choisir mon mot de passe' : 'Réinitialiser le mot de passe', $url)
-                ->line('Ce lien expire dans '.config('auth.passwords.users.expire').' minutes.')
+                ->line('Ce lien est valable '.($invite ? '7 jours' : '48 heures').'.')
                 ->salutation('La rédaction de '.setting('name'));
         });
 

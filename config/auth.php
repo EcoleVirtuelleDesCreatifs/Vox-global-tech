@@ -96,7 +96,13 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 2880, // 48 h : couvre aussi les invitations
+            'expire' => 2880, // 48 h : mot de passe oublié
+            'throttle' => 60,
+        ],
+        'invitations' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 10080, // 7 jours : compte jamais utilisé
             'throttle' => 60,
         ],
     ],

@@ -22,7 +22,7 @@
   <section class="panel d-grid gap-3 align-content-start">
     <h2>Mot de passe</h2>
     <div><label class="form-label" for="p-c">Mot de passe actuel</label><input id="p-c" name="current_password" type="password" class="form-control" autocomplete="current-password"></div>
-    <div><label class="form-label" for="p-p">Nouveau mot de passe</label><input id="p-p" name="password" type="password" class="form-control" autocomplete="new-password" minlength="12"><p class="note mb-0">12 caractères minimum, lettres et chiffres.</p></div>
+    <div><label class="form-label" for="p-p">Nouveau mot de passe</label><input id="p-p" name="password" type="password" class="form-control" autocomplete="new-password" minlength="8"><p class="note mb-0">8 caractères minimum, lettres et chiffres.</p></div>
     <div><label class="form-label" for="p-pc">Confirmation</label><input id="p-pc" name="password_confirmation" type="password" class="form-control" autocomplete="new-password"></div>
     <p class="note mb-0">Laissez vide pour conserver le mot de passe actuel. Un e-mail de sécurité vous est envoyé à chaque changement.</p>
   </section>

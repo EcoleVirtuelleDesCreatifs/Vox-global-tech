@@ -22,7 +22,7 @@ class EditorialSeederTest extends TestCase
         $this->artisan('vox:admin')
             ->expectsQuestion('Adresse e-mail du nouvel administrateur', 'editorial-test@example.org')
             ->expectsQuestion('Nom affiché', 'Équipe de test')
-            ->expectsQuestion('Mot de passe (12 caractères minimum, majuscule, minuscule, chiffre et symbole)', 'Test-Only!2026-Password')
+            ->expectsQuestion('Mot de passe (8 caractères minimum, avec lettres et chiffres)', 'Test-Only!2026-Password')
             ->expectsQuestion('Confirmez le mot de passe', 'Test-Only!2026-Password')
             ->assertExitCode(0);
         $user = \App\Models\User::where('email', 'editorial-test@example.org')->sole();

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'password' => ['letters' => 'Le mot de passe doit contenir au moins une lettre.', 'numbers' => 'Le mot de passe doit contenir au moins un chiffre.'],
     'accepted' => 'Le champ « :attribute » doit être accepté.',
     'after_or_equal' => 'Le champ « :attribute » doit être une date postérieure ou égale au :date.',
     'before_or_equal' => 'Le champ « :attribute » doit être une date antérieure ou égale au :date.',

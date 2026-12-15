@@ -73,7 +73,7 @@ class AuthController extends Controller
     {
         $r->validate(['email' => 'required|email']);
         try {
-            Password::sendResetLink($r->only('email'));
+            Password::broker(User::passwordBroker(User::where('email', $r->input('email'))->first()))->sendResetLink($r->only('email'));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Réinitialisation impossible : '.$e->getMessage());
             if ($user = User::where('email', $r->input('email'))->first()) Password::deleteToken($user);
@@ -92,10 +92,10 @@ class AuthController extends Controller
     {
         $r->validate([
             'token' => 'required', 'email' => 'required|email',
-            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
-        ], ['password.confirmed' => 'Les deux mots de passe ne correspondent pas.', 'password.min' => '12 caractères minimum.']);
+            'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
+        ], ['password.confirmed' => 'Les deux mots de passe ne correspondent pas.', 'password.min' => '8 caractères minimum.']);
 
-        $status = Password::reset($r->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
+        $status = Password::broker(User::passwordBroker(User::where('email', $r->input('email'))->first()))->reset($r->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
             $user->forceFill(['password' => $password, 'remember_token' => Str::random(60), 'email_verified_at' => $user->email_verified_at ?? now()])->save();
             event(new PasswordReset($user));
         });
