@@ -28,6 +28,7 @@ class ListingController extends Controller
             ->when($themeSlug, fn ($q) => $q->whereHas('theme', fn ($t) => $t->where('slug', $themeSlug)));
         $q = $sort === 'populaires' ? $q->orderByDesc('views') : $q->latestFirst();
         $articles = $q->paginate((int) setting('per_page', 6) + 1)->withQueryString();
+        abort_if($articles->currentPage() > max(1, $articles->lastPage()), 404);
 
         $subCounts = Article::published()->where('rubrique_id', $rubrique->id)->selectRaw('sub, COUNT(*) as n')->groupBy('sub')->pluck('n', 'sub');
         $opps = $rubrique->slug === 'campus'
@@ -35,9 +36,10 @@ class ListingController extends Controller
             : collect();
 
         $title = $rubrique->name.($sub ? ' · '.$sub : '');
-        $seo->title($title.($articles->currentPage() > 1 ? ' — page '.$articles->currentPage() : ''))->description($rubrique->description ?: $rubrique->promise);
+        $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
+        $seo->title($page.$title)->description($page.($sub ? $sub.' : ' : '').($rubrique->description ?: $rubrique->promise));
         $seo->canonical = route('rubrique', [$rubrique, 'sous' => $sub ?: null, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
-        if ($themeSlug || $sort !== 'recents') {
+        if ($themeSlug || $sort !== 'recents' || ($sub && $articles->total() === 0)) {
             $seo->robots = 'noindex, follow';
         }
         $seo->rss = route('feed.rubrique', $rubrique);
@@ -59,8 +61,10 @@ class ListingController extends Controller
             ->when($rubSlug, fn ($q) => $q->whereHas('rubrique', fn ($t) => $t->where('slug', $rubSlug)));
         $q = $sort === 'populaires' ? $q->orderByDesc('views') : $q->latestFirst();
         $articles = $q->paginate((int) setting('per_page', 6) + 1)->withQueryString();
+        abort_if($articles->currentPage() > max(1, $articles->lastPage()), 404);
 
-        $seo->title($theme->name.' : talents, innovations et actualités')->description('Tous les contenus de '.setting('name').' sur la thématique '.$theme->name.' : portraits, innovations documentées, startups et décryptages.');
+        $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
+        $seo->title($page.$theme->name.' : talents, innovations et actualités')->description($page.'Tous les contenus de '.setting('name').' sur la thématique '.$theme->name.' : portraits, innovations documentées, startups et décryptages.');
         $seo->canonical = route('theme', [$theme, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
         if ($rubSlug || $sort !== 'recents') {
             $seo->robots = 'noindex, follow';
@@ -77,7 +81,9 @@ class ListingController extends Controller
     public function author(Author $author, Seo $seo)
     {
         $articles = $author->articles()->published()->with(['rubrique', 'author', 'theme', 'cover'])->latestFirst()->paginate(12);
-        $seo->title($author->name.', '.mb_strtolower((string) $author->role))->description($author->bio);
+        abort_if($articles->currentPage() > max(1, $articles->lastPage()), 404);
+        $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
+        $seo->title($page.$author->name.', '.mb_strtolower((string) $author->role))->description($page.$author->bio);
         $seo->canonical = route('auteur', [$author, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
         $seo->crumbs([['Accueil', route('home')], ['La rédaction', route('apropos').'#ab-equipe'], [$author->name, route('auteur', $author)]]);
         $seo->add(['@type' => 'ProfilePage', '@id' => route('auteur', $author).'#profile', 'url' => route('auteur', $author), 'mainEntity' => $seo->person($author)]);

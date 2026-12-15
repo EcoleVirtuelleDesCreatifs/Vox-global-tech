@@ -64,7 +64,9 @@ class Diagnostic
         foreach (['storage/app', 'storage/framework', 'storage/logs', 'bootstrap/cache'] as $d) {
             if (! is_writable(base_path($d))) $out[] = $this->c(false, 'Dossier non inscriptible', $d);
         }
-        $out[] = $this->c(is_link(public_path('storage')) || is_dir(public_path('storage')), 'Lien public/storage', is_link(public_path('storage')) ? 'Présent : les images téléversées sont accessibles.' : 'Absent : lancez php artisan storage:link');
+        $link = is_link(public_path('storage')) || is_dir(public_path('storage'));
+        $rewrite = is_file(base_path('.htaccess')) && str_contains((string) file_get_contents(base_path('.htaccess')), 'storage/app/public/$1');
+        $out[] = $this->c($link || $rewrite, 'Accès aux images téléversées', $link ? 'Lien public/storage présent.' : ($rewrite ? 'Servies par le .htaccess racine (configuration LWS).' : 'Absent : lancez php artisan storage:link, ou installez deploy/lws/racine.htaccess.'));
         try { Cache::put('vox.diag', 1, 5); $ok = Cache::get('vox.diag') === 1; } catch (Throwable) { $ok = false; }
         $out[] = $this->c($ok, 'Cache', 'Pilote : '.config('cache.default'));
         $free = @disk_free_space(base_path());
@@ -82,9 +84,9 @@ class Diagnostic
         $out[] = $this->c(! ($prod && config('app.debug')), 'Mode débogage', config('app.debug') ? ($prod ? 'ACTIVÉ en production : mettez APP_DEBUG=false' : 'Activé (normal en développement).') : 'Désactivé.');
         $https = str_starts_with((string) config('app.url'), 'https://');
         $out[] = $this->c($https ? 'ok' : ($prod ? 'fail' : 'warn'), 'HTTPS', $https ? 'APP_URL en https (HSTS actif).' : 'APP_URL n’est pas en https : indispensable pour le SEO et la sécurité.');
-        $default = User::where('email', env('ADMIN_EMAIL', 'admin@voxtechglobal.com'))->first();
-        $weak = $default && \Hash::check('VoxTech@2026', $default->password);
-        $out[] = $this->c(! $weak ? 'ok' : ($prod ? 'fail' : 'warn'), 'Mot de passe administrateur', $weak ? 'Le mot de passe par défaut est toujours utilisé : changez-le dans Mon profil.' : 'Personnalisé.');
+        $weakUser = User::where('active', true)->get()->first(fn ($u) => \Hash::check('VoxTech@2026', $u->password));
+        $weak = (bool) $weakUser;
+        $out[] = $this->c(! $weak ? 'ok' : ($prod ? 'fail' : 'warn'), 'Mots de passe de l’équipe', $weak ? 'Le mot de passe de démonstration (public sur GitHub) est encore utilisé par '.$weakUser->email.' : changez-le.' : 'Personnalisé.');
         $out[] = $this->c(true, 'Protection des formulaires', 'CSRF, limitation de débit, pot de miel anti-robots et filtrage anti-spam des commentaires actifs.');
 
         return $out;
@@ -101,7 +103,7 @@ class Diagnostic
         $out[] = $this->c($pending < 50 ? 'ok' : 'warn', 'File d’attente ('.$q.')', $q === 'sync' ? 'Envoi immédiat.' : $pending.' tâche(s) en attente · traitée(s) par la tâche planifiée chaque minute.');
         $out[] = $this->c($failed === 0 ? 'ok' : 'warn', 'Tâches en échec', $failed ? $failed.' échec(s) : php artisan queue:retry all' : 'Aucune.');
         $hb = Cache::get('vox.scheduler.heartbeat');
-        $out[] = $this->c($hb && now()->diffInMinutes($hb) < 10 ? 'ok' : 'warn', 'Tâche planifiée (cron)', $hb ? 'Dernier passage : '.\Illuminate\Support\Carbon::parse($hb)->diffForHumans() : 'Jamais vue : ajoutez « * * * * * php '.base_path('artisan').' schedule:run » au cron.');
+        $out[] = $this->c($hb && now()->diffInMinutes($hb, true) < 10 ? 'ok' : 'warn', 'Tâche planifiée (cron)', $hb ? 'Dernier passage : '.\Illuminate\Support\Carbon::parse($hb)->diffForHumans() : 'Jamais vue : ajoutez « * * * * * php '.base_path('artisan').' schedule:run » au cron.');
 
         return $out;
     }
@@ -152,10 +154,12 @@ class Diagnostic
         $stale = Article::where('status', 'brouillon')->where('updated_at', '<', now()->subDays(30))->count();
         $out[] = $this->c($stale === 0 ? 'ok' : 'warn', 'Brouillons oubliés', $stale ? $stale.' brouillon(s) non modifié(s) depuis 30 jours.' : 'Aucun.');
         $last = Article::published()->max('published_at');
-        $out[] = $this->c($last && now()->diffInDays($last) <= 3 ? 'ok' : 'warn', 'Fraîcheur', $last ? 'Dernière publication '.\Illuminate\Support\Carbon::parse($last)->diffForHumans().'.' : 'Aucune publication.');
+        $out[] = $this->c($last && now()->diffInDays($last, true) <= 3 ? 'ok' : 'warn', 'Fraîcheur', $last ? 'Dernière publication '.\Illuminate\Support\Carbon::parse($last)->diffForHumans().'.' : 'Aucune publication.');
         $short = Article::published()->get()->filter(fn ($a) => $a->wordCount() < 150)->count();
         $out[] = $this->c($short === 0 ? 'ok' : 'warn', 'Contenus courts', $short ? $short.' article(s) de moins de 150 mots (« contenu mince » pour Google).' : 'Aucun.');
         $exp = Campaign::where('active', true)->whereDate('ends_on', '<', now())->count();
+        $legal = filled(setting('legal_entity')) && filled(setting('legal_director'));
+        $out[] = $this->c($legal ? 'ok' : 'warn', 'Mentions légales', $legal ? 'Éditeur et directeur·rice de la publication renseignés.' : 'Incomplètes : renseignez la structure éditrice et le ou la directeur·rice dans Réglages › Général.');
         $out[] = $this->c($exp === 0 ? 'ok' : 'warn', 'Campagnes publicitaires', $exp ? $exp.' campagne(s) active(s) mais échue(s).' : 'Toutes les campagnes actives sont dans leur période.');
 
         return $out;

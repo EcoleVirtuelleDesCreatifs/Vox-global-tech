@@ -117,3 +117,6 @@ a.chip { text-decoration: none; }
 .writing-editor:fullscreen { overflow-y: auto; border-radius: 0; padding: 1rem; }
 .writing-editor:fullscreen textarea { min-height: 75vh; }
 @media (min-width: 1100px) { .writing-editor.with-preview .writing-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } .writing-editor.with-preview .writing-preview { border-top: 0; border-left: 1px solid var(--line); } }
+
+/* Contact : les longues adresses e-mail ne débordent plus sur mobile */
+.spec dd { min-width: 0; overflow-wrap: anywhere; }

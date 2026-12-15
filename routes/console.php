@@ -7,6 +7,7 @@ use App\Models\Article;
 use App\Models\BotVisit;
 use App\Models\Campaign;
 use App\Models\Comment;
+use App\Models\Lead;
 use App\Models\PageView;
 use App\Models\SearchLog;
 use App\Models\Submission;
@@ -16,6 +17,7 @@ use App\Services\Diagnostic;
 use App\Services\Notifier;
 use App\Support\SiteCache;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -129,11 +131,13 @@ Artisan::command('vox:weekly-report {--force : Envoyer même si le réglage est 
 })->purpose('Envoie le rapport d’audience hebdomadaire à la rédaction');
 
 Artisan::command('vox:prune', function () {
-    $pv = PageView::where('created_at', '<', now()->subMonths(25))->delete();
+    $pv = PageView::where('created_at', '<', now()->subMonths(13))->delete();
     $bv = BotVisit::where('created_at', '<', now()->subMonths(13))->delete();
     $sl = SearchLog::where('created_at', '<', now()->subMonths(13))->delete();
     $ns = Subscriber::whereNull('confirmed_at')->where('created_at', '<', now()->subDays(30))->delete();
-    $this->info("Purge : $pv pages vues, $bv passages de robots, $sl recherches, $ns inscriptions jamais confirmées.");
+    // Messages et propositions : trois ans maximum (politique de confidentialité)
+    $ld = Lead::where('created_at', '<', now()->subYears(3))->delete() + Submission::where('created_at', '<', now()->subYears(3))->delete();
+    $this->info("Purge : $pv pages vues, $bv passages de robots, $sl recherches, $ns inscriptions jamais confirmées, $ld messages ou propositions de plus de trois ans.");
 })->purpose('Purge RGPD : statistiques anciennes et inscriptions non confirmées');
 
 Artisan::command('vox:diagnostic', function (Diagnostic $d) {
@@ -155,6 +159,8 @@ Artisan::command('vox:diagnostic', function (Diagnostic $d) {
 | Planification
 |--------------------------------------------------------------------------
 */
+// Témoin lu par Admin › Diagnostic pour savoir si le cron fonctionne
+Schedule::call(fn () => Cache::put('vox.scheduler.heartbeat', now()->toIso8601String(), now()->addDay()))->everyMinute()->name('vox-heartbeat');
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping()->runInBackground();
 Schedule::command('vox:publish-scheduled')->everyMinute()->withoutOverlapping();
 Schedule::command('vox:campaigns')->dailyAt('07:30');

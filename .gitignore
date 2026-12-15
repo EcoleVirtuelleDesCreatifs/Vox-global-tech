@@ -28,3 +28,5 @@ Thumbs.db
 composer.local.json
 composer.local.lock
 deploy/exports/
+.env.save
+.env.save.*

@@ -53,9 +53,16 @@ php artisan vox:admin                             # si aucun compte admin dans l
 
 ## 5. Document root
 
-Le domaine doit servir `public/` : dans le Panel LWS, définir le dossier racine
-du domaine sur `.../public`, ou déposer un `.htaccess` à la racine qui
-redirige vers `public/`. Ne jamais exposer `app/`, `.env`, `storage/`.
+LWS sert `htdocs/` et refuse le lien symbolique `public/storage`. Clonez le projet
+directement dans `htdocs` (`git clone <dépôt> .`), puis installez les deux fichiers fournis :
+
+```bash
+cp deploy/lws/racine.htaccess .htaccess
+cp deploy/lws/public.htaccess public/.htaccess
+git update-index --skip-worktree public/.htaccess
+```
+
+Ne lancez jamais `migrate --seed` en production : il insère des données de démonstration.
 
 ## 6. Tâches planifiées (Panel LWS → Cron)
 

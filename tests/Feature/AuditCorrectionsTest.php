@@ -1,0 +1,87 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\VoxMail;
+use App\Models\{Article, Campaign, Lead, Publication, User};
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\{Artisan, Cache};
+use Tests\TestCase;
+
+class AuditCorrectionsTest extends TestCase
+{
+    public function test_array_parameters_never_crash_public_pages(): void
+    {
+        foreach (['/rubrique/talents?sous[]=a', '/rubrique/talents?theme[]=a', '/rubrique/campus?opportunite[]=x', '/recherche?q[]=x', '/recherche?q=ia&type[]=x',
+            '/api/recherche?q[]=x', '/bibliotheque?type[]=x', '/contact?objet[]=x', '/?utm_source[]=x'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_newsletter_click_only_redirects_to_this_site(): void
+    {
+        $base = rtrim(config('app.url'), '/');
+        foreach ([$base.'.evil.test/x', $base.'@evil.test', 'https://evil.test', '//evil.test', 'javascript:alert(1)'] as $bad) {
+            $this->get('/nl/c/inconnu?u='.urlencode($bad))->assertRedirect(route('home'));
+        }
+        $this->get('/nl/c/inconnu?u='.urlencode($base.'/a-propos'))->assertRedirect($base.'/a-propos');
+    }
+
+    public function test_out_of_range_pages_are_not_found_and_titles_are_unique(): void
+    {
+        $this->get('/rubrique/talents?page=9999')->assertNotFound();
+        $this->get('/rubrique/talents?sous=bidon')->assertOk()->assertSee('noindex', false);
+    }
+
+    public function test_emails_render_with_the_configured_theme(): void
+    {
+        $this->assertStringContainsString('#D3141B', (new VoxMail('Sujet', 'Titre', ['Bonjour'], ['label' => 'Ouvrir', 'url' => 'https://exemple.test']))->render());
+    }
+
+    public function test_svg_uploads_are_refused(): void
+    {
+        $svg = UploadedFile::fake()->createWithContent('x.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+        $this->actingAs($this->admin())->post(route('admin.media.store'), ['files' => [$svg]])->assertSessionHasErrors();
+    }
+
+    public function test_login_is_limited_per_account_whatever_the_address(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.$i])->post(route('admin.login.post'), ['email' => 'admin@voxtechglobal.com', 'password' => 'faux']);
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])->post(route('admin.login.post'), ['email' => 'admin@voxtechglobal.com', 'password' => 'faux'])->assertTooManyRequests();
+    }
+
+    public function test_legal_page_has_no_placeholder_and_uses_settings(): void
+    {
+        $this->get(route('mentions'))->assertOk()->assertDontSee('à compléter')->assertSee('LWS');
+        $this->setSetting(['legal_entity' => 'EVC, RCCM test', 'legal_director' => 'Personne Test']);
+        $this->get(route('mentions'))->assertSee('EVC, RCCM test')->assertSee('Personne Test');
+    }
+
+    public function test_admin_link_and_empty_mobile_banner_are_hidden_from_readers(): void
+    {
+        Campaign::where('slot', 'mobile')->delete();
+        Cache::flush();
+        $this->get('/')->assertDontSee('Espace admin')->assertDontSee('data-ad-mobile', false);
+        $this->actingAs($this->admin())->get('/')->assertSee('Espace admin');
+    }
+
+    public function test_scheduler_heartbeat_and_retention(): void
+    {
+        Artisan::call('schedule:run');
+        $this->assertNotNull(Cache::get('vox.scheduler.heartbeat'));
+        $old = Lead::create(['kind' => 'Contact', 'name' => 'A', 'email' => 'a@exemple.test', 'subject' => 'S', 'message' => 'Ancien message']);
+        $old->forceFill(['created_at' => now()->subYears(4)])->save();
+        $new = Lead::create(['kind' => 'Contact', 'name' => 'B', 'email' => 'b@exemple.test', 'subject' => 'S', 'message' => 'Message récent']);
+        Artisan::call('vox:prune');
+        $this->assertNull(Lead::find($old->id));
+        $this->assertNotNull(Lead::find($new->id));
+    }
+
+    public function test_empty_sitemaps_are_not_declared(): void
+    {
+        Publication::query()->delete();
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('publications.xml');
+    }
+}

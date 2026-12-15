@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureActiveStaff;
+use App\Http\Middleware\ScalarQuery;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SiteMaintenance;
 use App\Http\Middleware\TrackPageView;
@@ -16,12 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SecurityHeaders::class]);
+        $middleware->web(append: [SecurityHeaders::class], prepend: [ScalarQuery::class]);
         $middleware->alias(['track' => TrackPageView::class, 'staff' => EnsureActiveStaff::class, 'maintenance' => SiteMaintenance::class]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
         $middleware->validateCsrfTokens(except: ['collect', 'pub/vue', 'newsletter/desabonner/*']);
-        $middleware->trustProxies(at: '*');
+        // X-Forwarded-Host n'est pas accepté : il permettrait de falsifier les liens envoyés par e-mail
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -1,0 +1,37 @@
+# À copier dans htdocs/.htaccess (hébergement LWS, projet cloné dans htdocs)
+RewriteEngine On
+RewriteBase /
+
+# HTTPS obligatoire
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Adresses sans barre oblique finale
+RewriteCond %{THE_REQUEST} \s/+(?!public/)([^?\s]+?)/+[?\s]
+RewriteRule ^ /%1 [L,R=301]
+
+# Images publiées, servies sans lien symbolique ; aucun script exécutable
+RewriteRule ^storage/app/public/.*\.(php[0-9]?|phtml|phar|cgi|pl)$ - [F,L,NC]
+RewriteRule ^storage/app/public/ - [L]
+RewriteRule ^storage/(.+)$ storage/app/public/$1 [L]
+
+# Tout le reste passe par public/
+RewriteRule ^public/ - [L]
+RewriteRule ^(.*)$ public/$1 [L]
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/gif "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml text/javascript application/javascript application/json application/xml application/rss+xml image/svg+xml
+</IfModule>

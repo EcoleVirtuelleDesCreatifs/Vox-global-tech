@@ -57,6 +57,7 @@ class SiteAuditTest extends TestCase
     public function test_paginated_theme_has_a_self_referencing_canonical(): void
     {
         $theme = Theme::firstOrFail();
+        Article::published()->update(['theme_id' => $theme->id]);
         $response = $this->get(route('theme', [$theme, 'page' => 2]));
         $response->assertOk()->assertSee('<link rel="canonical" href="'.route('theme', [$theme, 'page' => 2]).'">', false);
     }

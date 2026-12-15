@@ -24,8 +24,8 @@ class MediaController extends Controller
 
     public function store(Request $r, MediaUploader $up)
     {
-        $r->validate(['files' => 'required|array|max:20', 'files.*' => 'file|max:10240|mimes:jpg,jpeg,png,webp,gif,avif,pdf,svg'],
-            ['files.*.mimes' => 'Formats acceptés : images (jpg, png, webp, gif, avif, svg) et PDF.', 'files.*.max' => '10 Mo maximum par fichier.']);
+        $r->validate(['files' => 'required|array|max:20', 'files.*' => 'file|max:10240|mimes:jpg,jpeg,png,webp,gif,avif,pdf'],
+            ['files.*.mimes' => 'Formats acceptés : images (jpg, png, webp, gif, avif) et PDF.', 'files.*.max' => '10 Mo maximum par fichier.']);
         $n = 0;
         foreach ($r->file('files') as $f) { $up->store($f, $r->user()); $n++; }
         ActivityLog::record('a ajouté '.$n.' fichier(s) à la médiathèque');

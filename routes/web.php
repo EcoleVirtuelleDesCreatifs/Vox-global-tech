@@ -93,7 +93,7 @@ Route::get('/publication/{publication}/telecharger', [Site\FormController::class
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('guest')->controller(Admin\AuthController::class)->group(function () {
         Route::get('/connexion', 'login')->name('login');
-        Route::post('/connexion', 'authenticate')->middleware('throttle:6,1')->name('login.post');
+        Route::post('/connexion', 'authenticate')->middleware('throttle:login')->name('login.post');
         Route::get('/mot-de-passe-oublie', 'forgot')->name('password.request');
         Route::post('/mot-de-passe-oublie', 'sendReset')->middleware('throttle:4,1')->name('password.email');
         Route::get('/reinitialiser/{token}', 'reset')->name('password.reset');

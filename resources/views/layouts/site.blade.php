@@ -60,7 +60,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
   <div class="ub"><div class="wrap ub-in">
     <span class="ub-date">{{ ucfirst(now()->locale('fr')->translatedFormat('l j F Y')) }}</span>
     <span class="ub-sig d-none d-xl-inline">Révéler les talents · Explorer les innovations · Décrypter la Tech</span>
-    <nav class="ub-links" aria-label="Accès rapides"><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('dossiers') }}" class="d-none d-sm-inline">Dossiers spéciaux</a><a href="{{ route('annoncer') }}" class="d-none d-md-inline">Annonceurs</a><a href="{{ route('admin.dashboard') }}" rel="nofollow">Espace admin</a></nav>
+    <nav class="ub-links" aria-label="Accès rapides"><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('dossiers') }}" class="d-none d-sm-inline">Dossiers spéciaux</a><a href="{{ route('annoncer') }}" class="d-none d-md-inline">Annonceurs</a>@auth<a href="{{ route('admin.dashboard') }}" rel="nofollow">Espace admin</a>@endauth</nav>
   </div></div>
 
   <header class="mh" id="mh">
@@ -146,7 +146,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
     </div>
   </div>
 
-  @if (setting('ads_on'))
+  @if (setting('ads_on') && ($runningAds ?? collect())->get('mobile', collect())->isNotEmpty())
   <div class="ad-mobile-wrap d-md-none" data-ad-mobile>@include('partials.ad', ['pos' => 'mobile'])<button type="button" class="ad-close" data-ad-close aria-label="Fermer la publicité">×</button></div>
   @endif
   <button class="icon-btn back-top" type="button" data-top aria-label="Revenir en haut" hidden>{!! svg_icon('up') !!}</button>

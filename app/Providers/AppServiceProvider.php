@@ -39,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
 
         if (str_starts_with((string) config('app.url'), 'https://') && ! $this->app->runningUnitTests()) {
             URL::forceScheme('https');
+            URL::forceRootUrl(rtrim((string) config('app.url'), '/'));
         }
 
         // Droits par rôle (matrice de la maquette)
@@ -47,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
         }
 
         RateLimiter::for('forms', fn (Request $r) => [Limit::perMinute(6)->by($r->ip()), Limit::perDay(60)->by($r->ip())]);
+
+        // Connexion : limite par adresse IP et par compte visé
+        RateLimiter::for('login', fn (Request $r) => [Limit::perMinute(6)->by('ip|'.$r->ip()),
+            Limit::perMinutes(15, 20)->by('compte|'.mb_strtolower(is_string($r->input('email')) ? $r->input('email') : ''))]);
 
         ResetPassword::toMailUsing(function (User $user, string $token) {
             $url = route('admin.password.reset', ['token' => $token, 'email' => $user->email]);

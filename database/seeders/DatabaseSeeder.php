@@ -38,6 +38,11 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->error('Données de démonstration refusées en production. Utilisez EditorialSeeder (voir deploy/LWS.md).');
+
+            return;
+        }
         $seed = json_decode(file_get_contents(database_path('data/seed.json')), true);
         $extra = json_decode(file_get_contents(database_path('data/extra.json')), true);
         $latest = collect($seed['ARTICLES'])->max('date');

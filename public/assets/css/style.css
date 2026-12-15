@@ -699,7 +699,7 @@ a:hover { color: var(--red-text); }
 .v4 .cta-band { margin-top: 0; }
 .v4 .cta-in { padding-block: clamp(4rem, 3rem + 4vw, 6.5rem); }
 .v4 .cta-in h2 { font-size: clamp(1.8rem, 1.3rem + 2vw, 3rem); max-width: 22ch; }
-.v4 .cta-in p { margin: .5rem 0 0; opacity: .85; }
+.v4 .cta-in p { margin: .5rem 0 0; opacity: 1; }
 .v4 .cta-ring { transition: none; }
 
 /* ---- rubrique ---- */

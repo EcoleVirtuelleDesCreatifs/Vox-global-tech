@@ -21,6 +21,12 @@
         <div class="col-md-6"><label class="form-label" for="st-ph">Téléphone</label><input id="st-ph" name="phone" class="form-control" value="{{ old('phone', $s['phone']) }}" maxlength="40" placeholder="+225 …"></div>
         <div class="col-md-6"><label class="form-label" for="st-ad">Adresse</label><input id="st-ad" name="address" class="form-control" value="{{ old('address', $s['address']) }}" maxlength="200"></div>
       </div>
+      <h2 class="h-sm mb-0">Mentions légales</h2>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="st-le">Structure éditrice et immatriculation</label><input id="st-le" name="legal_entity" class="form-control" value="{{ old('legal_entity', $s['legal_entity']) }}" maxlength="300" placeholder="Nom, forme juridique, RCCM, siège"></div>
+        <div class="col-md-6"><label class="form-label" for="st-ld">Directeur·rice de la publication</label><input id="st-ld" name="legal_director" class="form-control" value="{{ old('legal_director', $s['legal_director']) }}" maxlength="120"></div>
+        <div class="col-12"><label class="form-label" for="st-lh">Hébergeur (nom, adresse, téléphone)</label><input id="st-lh" name="legal_host" class="form-control" value="{{ old('legal_host', $s['legal_host']) }}" maxlength="300"></div>
+      </div>
       <div><label class="form-label" for="st-p">Articles par page dans les rubriques</label><select id="st-p" name="per_page" class="form-select w-auto">@foreach ([4, 6, 9, 12] as $n)<option value="{{ $n }}" @selected((int) old('per_page', $s['per_page']) === $n)>{{ $n }}</option>@endforeach</select></div>
       {!! $sw('maintenance', 'Mode maintenance', 'Les lecteurs voient une page « Maintenance en cours » (code 503, conservée par Google). La rédaction connectée continue de voir le site.') !!}
       @break

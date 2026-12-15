@@ -37,7 +37,13 @@ class SeoController extends Controller
 
     public function sitemapIndex()
     {
-        $parts = ['pages', 'articles', 'news', 'taxonomies', 'publications'];
+        // Une section vide est signalée en erreur par Search Console : on ne la déclare pas
+        $parts = array_filter(['pages', 'articles', 'news', 'taxonomies', 'publications'], fn ($p) => match ($p) {
+            'articles' => Article::published()->exists(),
+            'news' => Article::published()->where('published_at', '>=', now()->subHours(48))->exists(),
+            'publications' => Publication::exists(),
+            default => true,
+        });
         $last = Article::published()->max('updated_at');
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
         foreach ($parts as $p) {

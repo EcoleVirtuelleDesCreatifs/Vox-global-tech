@@ -24,7 +24,7 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "==> Synchronisation des fichiers vers $DEPLOY_HOST:$DEPLOY_PATH"
 rsync -az --delete \
-  --exclude='.git' --exclude='.env' --exclude='.env.backup' --exclude='.env.production' \
+  --exclude='.git' --exclude='.env' --exclude='.env.save' --exclude='/.htaccess' --exclude='/public/.htaccess' --exclude='/storage/app' --exclude='.env.backup' --exclude='.env.production' \
   --exclude='vendor' --exclude='node_modules' \
   --exclude='public/storage' --exclude='storage/logs/*' \
   --exclude='storage/framework/cache/*' --exclude='storage/framework/sessions/*' \

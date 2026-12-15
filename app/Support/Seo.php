@@ -31,7 +31,7 @@ class Seo
     public function title(string $title, bool $suffix = true): static
     {
         $brand = ' | '.setting('name');
-        $this->title = $suffix ? Str::limit($title, max(1, 64 - mb_strlen($brand)), '…').$brand : $title;
+        $this->title = $suffix ? Str::limit($title, max(1, 64 - mb_strlen($brand)), '…', preserveWords: true).$brand : $title;
 
         return $this;
     }

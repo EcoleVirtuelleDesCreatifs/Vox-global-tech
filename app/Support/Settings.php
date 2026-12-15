@@ -30,6 +30,9 @@ class Settings
         'email_partners' => 'partenariats@voxtechglobal.com',
         'phone' => '',
         'address' => 'Abidjan, Côte d’Ivoire',
+        'legal_entity' => '',        // ex. « EVC SARL, RCCM CI-ABJ-… »
+        'legal_director' => '',      // directeur·rice de la publication
+        'legal_host' => 'LWS (Ligne Web Services), www.lws.fr',
         'notify_comments' => true,
         'notify_forms' => true,
         'weekly_report' => true,

@@ -41,6 +41,9 @@ class EditorialImagesTest extends TestCase
         $this->seed(EditorialImageSeeder::class);
         $this->assertSame($count, Media::count());
         Http::assertSentCount(10);
+        // Les articles de démonstration, datés d'hier, ne doivent pas masquer les contenus importés
+        Article::whereNotIn('slug', array_column($images, 'slug'))->update(['is_featured' => false]);
+        \App\Support\SiteCache::flush();
         $this->get('/')->assertOk()->assertSee('hs-photo', false);
         $this->get('/sitemaps/articles.xml')->assertOk()->assertSee($media->url());
     }

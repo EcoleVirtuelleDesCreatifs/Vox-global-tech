@@ -103,7 +103,8 @@ LOG_LEVEL=warning
 ```bash
 composer install --no-dev --optimize-autoloader
 php artisan key:generate          # première installation uniquement
-php artisan migrate --seed --force   # première installation (ensuite : migrate --force)
+php artisan migrate --force
+php artisan db:seed --class=EditorialSeeder --force   # contenus réels, voir deploy/LWS.md
 php artisan storage:link
 php artisan optimize
 ```
@@ -126,7 +127,7 @@ Elle assure :
 | Mise en ligne des articles programmés + IndexNow + e-mail à l'auteur (`vox:publish-scheduled`) | chaque minute |
 | Alertes de fin de campagne (J-3) et désactivation des campagnes échues (`vox:campaigns`) | tous les jours, 7 h 30 |
 | Rapport d'audience hebdomadaire aux administrateurs (`vox:weekly-report`) | lundi, 8 h |
-| Purge RGPD : statistiques > 25 mois, inscriptions non confirmées > 30 jours (`vox:prune`) | tous les jours, 3 h 15 |
+| Purge RGPD : statistiques > 13 mois, messages > 3 ans, inscriptions non confirmées > 30 jours (`vox:prune`) | tous les jours, 3 h 15 |
 | Nettoyage des jetons de réinitialisation et des tâches en échec | régulier |
 
 Sans cron, le site reste fonctionnel (les articles programmés apparaissent à l'heure prévue), mais les e-mails restent en attente : dans ce cas, mettez `QUEUE_CONNECTION=sync`.

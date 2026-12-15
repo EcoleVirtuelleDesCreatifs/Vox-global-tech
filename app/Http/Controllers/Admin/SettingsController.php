@@ -26,7 +26,7 @@ class SettingsController extends Controller
         $tab = $r->input('tab', 'general');
         $rules = match ($tab) {
             'general' => ['name' => 'required|string|max:80', 'tagline' => 'required|string|max:200', 'per_page' => 'required|integer|in:4,6,9,12',
-                'address' => 'nullable|string|max:200', 'phone' => 'nullable|string|max:40', 'email_redaction' => 'required|email', 'email_partners' => 'required|email'],
+                'address' => 'nullable|string|max:200', 'phone' => 'nullable|string|max:40', 'legal_entity' => 'nullable|string|max:300', 'legal_director' => 'nullable|string|max:120', 'legal_host' => 'nullable|string|max:300', 'email_redaction' => 'required|email', 'email_partners' => 'required|email'],
             'seo' => ['seo_title' => 'required|string|max:80', 'seo_description' => 'required|string|max:200', 'google_verification' => 'nullable|string|max:120', 'bing_verification' => 'nullable|string|max:120'],
             'social' => ['social' => 'array', 'social.*' => 'nullable|url|max:250'],
             default => [],

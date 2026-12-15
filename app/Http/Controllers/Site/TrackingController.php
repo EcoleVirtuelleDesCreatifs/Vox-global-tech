@@ -40,9 +40,10 @@ class TrackingController extends Controller
     public function click(Request $r, string $token)
     {
         $url = (string) $r->query('u', route('home'));
-        $base = rtrim(config('app.url'), '/');
-        // Pas de redirection ouverte : uniquement vers le site lui-même
-        if (! str_starts_with($url, $base) && ! str_starts_with($url, url('/'))) {
+        // Pas de redirection ouverte : l'adresse doit être exactement sur le domaine du site
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $own = array_map(fn ($u) => strtolower((string) parse_url($u, PHP_URL_HOST)), [config('app.url'), url('/')]);
+        if (! preg_match('~^https?://[^\\\\\s@]+$~i', $url) || ! in_array($host, $own, true)) {
             $url = route('home');
         }
         $d = NewsletterDelivery::where('token', $token)->first();

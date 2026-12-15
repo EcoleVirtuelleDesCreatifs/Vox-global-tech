@@ -82,7 +82,7 @@ class PageController extends Controller
 
     public function legal(Seo $seo)
     {
-        $seo->title('Mentions légales')->description('Mentions légales de '.setting('name').'.');
+        $seo->title('Mentions légales')->description('Mentions légales de '.setting('name').' : éditeur, hébergement, propriété intellectuelle, contenus sponsorisés et données personnelles.');
         $seo->canonical = route('mentions');
 
         return view('site.legal');
