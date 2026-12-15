@@ -21,18 +21,20 @@ class Settings
         'comments_on' => true,
         'moderate' => true,
         'ads_on' => true,
+        'ads_house' => false,        // « Votre publicité ici » dans les emplacements libres
         'ai_crawlers' => true,       // GEO : autoriser GPTBot, ClaudeBot, PerplexityBot…
         'indexnow' => true,          // ping Bing/Yandex/IndexNow à la publication
         'indexnow_key' => null,
         'google_verification' => '',
         'bing_verification' => '',
-        'email_redaction' => 'redaction@voxtechglobal.com',
-        'email_partners' => 'partenariats@voxtechglobal.com',
+        'email_redaction' => 'contact@voxtechglobal.com',
         'phone' => '',
         'address' => 'Abidjan, Côte d’Ivoire',
         'legal_entity' => '',        // ex. « EVC SARL, RCCM CI-ABJ-… »
         'legal_director' => '',      // directeur·rice de la publication
-        'legal_host' => 'LWS (Ligne Web Services), www.lws.fr',
+        'legal_press' => '',         // récépissé de déclaration de publication, n° ANP…
+        'legal_data' => '',          // référence de la déclaration ARTCI
+        'legal_host' => 'LWS (Ligne Web Services), SAS, RCS Paris B 851 993 683, 10 rue Penthièvre, 75008 Paris, France, www.lws.fr',
         'notify_comments' => true,
         'notify_forms' => true,
         'weekly_report' => true,
@@ -54,7 +56,10 @@ class Settings
             $stored = [];
         }
 
-        return $this->cache = array_replace(self::DEFAULTS, $stored);
+        $all = array_replace(self::DEFAULTS, $stored);
+        $all['email_partners'] = $all['email_redaction']; // une seule adresse sur tout le site
+
+        return $this->cache = $all;
     }
 
     public function get(string $key, mixed $default = null): mixed

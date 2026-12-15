@@ -130,6 +130,11 @@ Artisan::command('vox:weekly-report {--force : Envoyer même si le réglage est 
     $this->info($sent ? 'Rapport envoyé.' : 'Aucun destinataire ou envoi impossible.');
 })->purpose('Envoie le rapport d’audience hebdomadaire à la rédaction');
 
+Artisan::command('vox:indexnow', function (\App\Services\IndexNow $in) {
+    $urls = Article::published()->latestFirst()->limit(9000)->get()->map(fn ($a) => $a->url())->prepend(route('home'))->all();
+    $this->line($in->submit($urls) ? count($urls).' adresses transmises à Bing, Yandex et aux moteurs partenaires.' : 'Envoi impossible : vérifiez que IndexNow est activé dans Réglages › Référencement.');
+})->purpose('Transmet toutes les pages publiées aux moteurs compatibles IndexNow');
+
 Artisan::command('vox:prune', function () {
     $pv = PageView::where('created_at', '<', now()->subMonths(13))->delete();
     $bv = BotVisit::where('created_at', '<', now()->subMonths(13))->delete();

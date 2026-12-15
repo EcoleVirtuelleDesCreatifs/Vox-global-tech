@@ -144,7 +144,7 @@ MAIL_HOST=smtp-relay.brevo.com
 MAIL_PORT=587
 MAIL_USERNAME=votre-identifiant
 MAIL_PASSWORD=votre-cle-smtp
-MAIL_FROM_ADDRESS="redaction@voxtechglobal.com"
+MAIL_FROM_ADDRESS="contact@voxtechglobal.com"
 MAIL_FROM_NAME="VOX TECH GLOBAL"
 ```
 

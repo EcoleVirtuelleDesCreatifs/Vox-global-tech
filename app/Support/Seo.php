@@ -77,6 +77,8 @@ class Seo
             '@type' => 'NewsMediaOrganization',
             '@id' => $this->siteUrl().'/#organization',
             'name' => setting('name'),
+            'legalName' => setting('legal_entity') ?: null,
+            'email' => setting('email_redaction'),
             'alternateName' => ['VTG', 'VOXTECH GLOBAL'],
             'url' => $this->siteUrl().'/',
             'logo' => ['@type' => 'ImageObject', 'url' => asset('assets/img/logo-512.png'), 'width' => 512, 'height' => 512],
@@ -92,8 +94,7 @@ class Seo
             'correctionsPolicy' => route('charte').'#ab-charte',
             'verificationFactCheckingPolicy' => route('charte').'#ab-charte',
             'masthead' => route('apropos').'#ab-equipe',
-            'contactPoint' => [['@type' => 'ContactPoint', 'contactType' => 'Rédaction', 'email' => setting('email_redaction'), 'url' => route('contact')],
-                ['@type' => 'ContactPoint', 'contactType' => 'Publicité', 'email' => setting('email_partners'), 'url' => route('annoncer')]],
+            'contactPoint' => [['@type' => 'ContactPoint', 'contactType' => 'customer support', 'email' => setting('email_redaction'), 'url' => route('contact'), 'availableLanguage' => 'fr']],
             'sameAs' => $social ?: null,
         ]);
     }
@@ -227,7 +228,7 @@ class Seo
     {
         $graph = [$this->organization(), $this->website()];
         $page = [
-            '@type' => $this->type === 'article' ? 'WebPage' : 'CollectionPage',
+            '@type' => collect($this->graph)->contains(fn ($n) => ($n['@type'] ?? '') === 'ItemList') ? 'CollectionPage' : 'WebPage',
             '@id' => ($this->canonical ?: url()->current()).'#webpage',
             'url' => $this->canonical ?: url()->current(),
             'name' => $this->title,

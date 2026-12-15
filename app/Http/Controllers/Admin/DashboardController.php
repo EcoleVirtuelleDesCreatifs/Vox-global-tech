@@ -25,7 +25,7 @@ class DashboardController extends Controller
         $running = Campaign::running()->get();
 
         return view('admin.dashboard', [
-            's' => $s, 'daily' => $daily, 'sources' => $an->breakdown('source', 30),
+            's' => $s, 'daily' => $daily, 'sources' => $an->visitsBy('source', 30),
             'byRub' => $an->byRubrique(30), 'campaigns' => $campaigns, 'realtime' => $an->realtime(),
             'published' => Article::published()->count(), 'drafts' => Article::where('status', 'brouillon')->count(),
             'subscribers' => Subscriber::active()->count(), 'pendingSubs' => Submission::where('status', 'Nouvelle')->count(),
@@ -44,13 +44,7 @@ class DashboardController extends Controller
     {
         $p = in_array((int) $r->query('periode'), [7, 30, 90, 365], true) ? (int) $r->query('periode') : 30;
 
-        return view('admin.stats', [
-            'p' => $p, 's' => $an->summary($p), 'daily' => $an->daily($p),
-            'devices' => $an->breakdown('device', $p), 'sources' => $an->breakdown('source', $p),
-            'countries' => $an->breakdown('country', $p, 10), 'hours' => $an->hours($p),
-            'top' => $an->topArticles($p, 10), 'searches' => $an->topSearches($p, 10), 'referrers' => $an->referrers($p, 10),
-            'bots' => $an->bots($p), 'byRub' => $an->byRubrique($p), 'realtime' => $an->realtime(),
-        ]);
+        return view('admin.stats', ['p' => $p, 'realtime' => $an->realtime()] + $an->report($p));
     }
 
     /** Export CSV des statistiques quotidiennes. */

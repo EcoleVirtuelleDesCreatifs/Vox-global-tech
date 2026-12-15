@@ -178,4 +178,54 @@ class AuditCorrectionsTest extends TestCase
         $this->post(route('admin.rubriques.move', $before[1]), ['sens' => 'haut'])->assertSessionHas('ok');
         $this->assertSame($before[1], $ids()[0]);
     }
+
+    public function test_legal_pages_are_complete_and_linked(): void
+    {
+        foreach (['mentions', 'confidentialite', 'conditions', 'plan'] as $r) {
+            $this->get(route($r))->assertOk()->assertDontSee('à compléter')->assertSee(route('conditions'), false);
+            $this->get('/sitemaps/pages.xml')->assertSee(route($r));
+        }
+        $this->get(route('confidentialite'))->assertSee('2013-450')->assertSee('ARTCI');
+    }
+
+    public function test_robots_protect_private_areas_for_ai_bots_and_llms_is_well_formed(): void
+    {
+        $robots = $this->get('/robots.txt')->getContent();
+        $group = substr($robots, strpos($robots, 'User-agent: GPTBot'));
+        foreach (['/admin', '/recherche', '/api/', '/nl/', '/pub/'] as $p) $this->assertStringContainsString('Disallow: '.$p, $group);
+        $llms = $this->get('/llms.txt')->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('/^# /m', $llms));
+        $this->assertStringContainsString('## Optional', $llms);
+        foreach (preg_grep('/^- \\[/', explode("\n", $llms)) as $line) $this->assertMatchesRegularExpression('/^- \\[[^\\[\\]]+\\]\\(https?:\\/\\/[^\\s)]+\\)(: .+)?$/u', $line);
+    }
+
+    public function test_feeds_contain_no_markup_syntax_and_thin_pages_are_not_indexed(): void
+    {
+        $a = Article::published()->latestFirst()->firstOrFail();
+        $a->update(['body' => Article::textToBody("Un **mot** et [un lien](https://exemple.test).\n\n- un\n- deux")]);
+        $this->assertSame("Un mot et un lien.\n\nun\ndeux", $a->plainText());
+        $this->get('/feed')->assertOk()->assertSee('<strong>mot</strong>', false);
+        $t = \App\Models\Theme::create(['slug' => 'vide', 'name' => 'Vide']);
+        $this->get(route('theme', $t))->assertOk()->assertSee('noindex', false);
+        $this->get('/sitemaps/taxonomies.xml')->assertDontSee('/theme/vide');
+    }
+
+    public function test_single_email_address_across_the_site(): void
+    {
+        $this->setSetting(['email_redaction' => 'contact@voxtechglobal.com', 'email_partners' => 'autre@voxtechglobal.com']);
+        foreach (['contact', 'apropos', 'mentions', 'confidentialite', 'conditions', 'annoncer', 'home'] as $r) {
+            preg_match_all('/[a-z.]+@voxtechglobal\.com/', $this->get(route($r))->assertOk()->getContent(), $m);
+            $this->assertSame(['contact@voxtechglobal.com'], array_values(array_unique($m[0])), $r);
+        }
+    }
+
+    public function test_traffic_sources_count_visits_and_not_internal_clicks(): void
+    {
+        $row = fn ($session, $source) => \App\Models\PageView::create(['path' => '/', 'visitor' => $session, 'session' => $session, 'source' => $source, 'device' => 'mobile', 'created_at' => now()->subMinute()]);
+        $row('a', 'search'); $row('a', 'direct'); $row('a', 'direct'); $row('b', 'direct');
+        $n = collect(app(\App\Services\Analytics::class)->visitsBy('source', 7))->pluck('n', 'k');
+        $this->assertSame(1, $n['search']);
+        $this->assertSame(1, $n['direct']);
+        foreach ([7, 30, 90, 365] as $p) $this->actingAs($this->admin())->get(route('admin.stats', ['periode' => $p]))->assertOk()->assertSee('Moteurs de recherche');
+    }
 }

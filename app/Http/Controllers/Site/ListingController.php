@@ -66,7 +66,7 @@ class ListingController extends Controller
         $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
         $seo->title($page.$theme->name.' : talents, innovations et actualités')->description($page.'Tous les contenus de '.setting('name').' sur la thématique '.$theme->name.' : portraits, innovations documentées, startups et décryptages.');
         $seo->canonical = route('theme', [$theme, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
-        if ($rubSlug || $sort !== 'recents') {
+        if ($rubSlug || $sort !== 'recents' || $articles->total() === 0) {
             $seo->robots = 'noindex, follow';
         }
         $seo->crumbs([['Accueil', route('home')], ['Thématiques', null], [$theme->name, route('theme', $theme)]]);
@@ -85,6 +85,9 @@ class ListingController extends Controller
         $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
         $seo->title($page.$author->name.', '.mb_strtolower((string) $author->role))->description($page.$author->bio);
         $seo->canonical = route('auteur', [$author, 'page' => $articles->currentPage() > 1 ? $articles->currentPage() : null]);
+        if ($articles->total() === 0) {
+            $seo->noindex();
+        }
         $seo->crumbs([['Accueil', route('home')], ['La rédaction', route('apropos').'#ab-equipe'], [$author->name, route('auteur', $author)]]);
         $seo->add(['@type' => 'ProfilePage', '@id' => route('auteur', $author).'#profile', 'url' => route('auteur', $author), 'mainEntity' => $seo->person($author)]);
 

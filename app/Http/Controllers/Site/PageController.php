@@ -22,6 +22,9 @@ class PageController extends Controller
         $seo->title('Bibliothèque : magazines, e-books, rapports')->description('Magazines, livres, e-books, rapports et documentations techniques des inventions suivies par '.setting('name').'.');
         $seo->canonical = route('bibliotheque');
         $seo->crumbs([['Accueil', route('home')], ['Bibliothèque', route('bibliotheque')]]);
+        if ($pubs->isEmpty()) {
+            $seo->noindex();
+        }
 
         return view('site.library', compact('pubs', 'types', 'type'));
     }
@@ -90,9 +93,28 @@ class PageController extends Controller
 
     public function privacy(Seo $seo)
     {
-        $seo->title('Politique de confidentialité')->description('Comment '.setting('name').' traite vos données personnelles.');
+        $seo->title('Politique de confidentialité')->description('Données collectées par '.setting('name').', finalités, durées de conservation, cookies et droits des personnes (loi ivoirienne n° 2013-450).');
         $seo->canonical = route('confidentialite');
 
         return view('site.privacy');
+    }
+
+    public function terms(Seo $seo)
+    {
+        $seo->title('Conditions d’utilisation')->description('Conditions d’utilisation de '.setting('name').' : accès au site, propriété intellectuelle, commentaires, propositions de talents, publicité et responsabilité.');
+        $seo->canonical = route('conditions');
+
+        return view('site.terms');
+    }
+
+    /** Plan du site lisible par les lecteurs (le plan XML reste destiné aux moteurs). */
+    public function sitemap(Seo $seo)
+    {
+        $seo->title('Plan du site')->description('Toutes les rubriques, thématiques, dossiers et pages d’information de '.setting('name').', réunis sur une seule page.');
+        $seo->canonical = route('plan');
+        $live = fn ($q) => $q->published();
+
+        return view('site.sitemap', ['rubriques' => Rubrique::orderBy('position')->get(), 'themes' => \App\Models\Theme::whereHas('articles', $live)->orderBy('name')->get(),
+            'dossiers' => \App\Models\Dossier::whereHas('articles', $live)->orderBy('position')->get(), 'recent' => Article::published()->latestFirst()->limit(20)->get(['id', 'slug', 'title'])]);
     }
 }

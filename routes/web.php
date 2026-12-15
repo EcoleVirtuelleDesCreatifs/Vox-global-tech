@@ -67,6 +67,8 @@ Route::middleware(['maintenance', 'track'])->group(function () {
         Route::get('/contact', 'contact')->name('contact');
         Route::get('/mentions-legales', 'legal')->name('mentions');
         Route::get('/confidentialite', 'privacy')->name('confidentialite');
+        Route::get('/conditions-utilisation', 'terms')->name('conditions');
+        Route::get('/plan-du-site', 'sitemap')->name('plan');
     });
 });
 

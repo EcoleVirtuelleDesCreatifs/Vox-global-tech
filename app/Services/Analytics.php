@@ -225,6 +225,37 @@ class Analytics
         return $rows->map(fn ($r) => ['k' => $r->k ?: 'Inconnu', 'n' => (int) $r->n, 'pct' => (int) round($r->n / $total * 100)])->all();
     }
 
+    /**
+     * Répartition des visites : seule la première page de chaque visite compte.
+     * Sinon, chaque clic à l'intérieur du site gonfle les « accès directs ».
+     */
+    public function visitsBy(string $column, int $days, int $limit = 8): array
+    {
+        $first = PageView::whereBetween('created_at', [now()->subDays($days - 1)->startOfDay(), now()])->selectRaw('MIN(id) as id')->groupBy('session');
+        $rows = PageView::joinSub($first, 'f', 'f.id', '=', 'page_views.id')->selectRaw("$column as k, COUNT(*) as n")->groupBy($column)->orderByDesc('n')->get();
+        $total = max(1, (int) $rows->sum('n'));
+
+        return $rows->take($limit)->map(fn ($r) => ['k' => $r->k ?: 'Inconnu', 'n' => (int) $r->n, 'pct' => (int) round($r->n / $total * 100)])->all();
+    }
+
+    /** Toutes les données de la page Statistiques, gardées cinq minutes. */
+    public function report(int $days): array
+    {
+        return Cache::remember('vox.stats.'.$days, 300, fn () => [
+            's' => $this->summary($days), 'daily' => $this->daily($days),
+            'devices' => $this->visitsBy('device', $days), 'sources' => $this->visitsBy('source', $days), 'countries' => $this->visitsBy('country', $days, 8),
+            'hours' => $this->hours($days), 'searches' => $this->topSearches($days, 8), 'referrers' => $this->referrers($days, 8),
+            'bots' => $this->bots($days), 'byRub' => $this->byRubrique($days), 'at' => now()->format('H:i'),
+            'top' => $this->topArticles($days, 8)->map(fn ($t) => ['title' => $t['article']->title, 'url' => $t['article']->url(), 'thumb' => $t['article']->cover?->thumb(),
+                'rub' => $t['article']->rubrique?->name, 'n' => $t['n'], 'duration' => $t['duration'], 'scroll' => $t['scroll']])->all(),
+        ]);
+    }
+
+    public static function forgetReports(): void
+    {
+        foreach ([7, 30, 90, 365] as $d) Cache::forget('vox.stats.'.$d);
+    }
+
     public function hours(int $days): array
     {
         $rows = PageView::where('created_at', '>=', now()->subDays($days - 1)->startOfDay())
@@ -242,7 +273,7 @@ class Analytics
         $rows = PageView::where('created_at', '>=', now()->subDays($days - 1)->startOfDay())->whereNotNull('article_id')
             ->selectRaw('article_id, COUNT(*) as n, AVG(NULLIF(duration,0)) as d, AVG(NULLIF(scroll,0)) as s')
             ->groupBy('article_id')->orderByDesc('n')->limit($limit)->get();
-        $articles = Article::with('rubrique')->whereIn('id', $rows->pluck('article_id'))->get()->keyBy('id');
+        $articles = Article::with(['rubrique', 'cover'])->whereIn('id', $rows->pluck('article_id'))->get()->keyBy('id');
 
         return $rows->filter(fn ($r) => isset($articles[$r->article_id]))->map(fn ($r) => [
             'article' => $articles[$r->article_id], 'n' => (int) $r->n, 'duration' => (int) round($r->d ?? 0), 'scroll' => (int) round($r->s ?? 0),
@@ -251,7 +282,7 @@ class Analytics
 
     public function topSearches(int $days, int $limit = 8): array
     {
-        return SearchLog::where('created_at', '>=', now()->subDays($days - 1)->startOfDay())
+        return SearchLog::where('created_at', '>=', now()->subDays($days - 1)->startOfDay())->whereRaw('LENGTH(query) <= 60')
             ->selectRaw('query, COUNT(*) as n, MIN(results) as r')->groupBy('query')->orderByDesc('n')->limit($limit)->get()
             ->map(fn ($r) => ['k' => $r->query, 'n' => (int) $r->n, 'zero' => (int) $r->r === 0])->all();
     }
@@ -282,7 +313,7 @@ class Analytics
 
     public function realtime(): int
     {
-        return PageView::where('created_at', '>=', now()->subMinutes(5))->distinct()->count('visitor');
+        return PageView::whereBetween('created_at', [now()->subMinutes(5), now()])->distinct()->count('visitor');
     }
 
     public static function countryName(?string $code): string

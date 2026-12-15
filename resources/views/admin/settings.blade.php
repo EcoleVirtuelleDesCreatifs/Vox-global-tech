@@ -16,8 +16,7 @@
       <div><label class="form-label" for="st-n">Nom du média</label><input id="st-n" name="name" class="form-control" value="{{ old('name', $s['name']) }}" required maxlength="80"></div>
       <div><label class="form-label" for="st-t">Signature</label><input id="st-t" name="tagline" class="form-control" value="{{ old('tagline', $s['tagline']) }}" required maxlength="200"></div>
       <div class="row g-3">
-        <div class="col-md-6"><label class="form-label" for="st-er">E-mail de la rédaction</label><input id="st-er" name="email_redaction" type="email" class="form-control" value="{{ old('email_redaction', $s['email_redaction']) }}" required><p class="note mb-0">Reçoit les propositions, messages et alertes.</p></div>
-        <div class="col-md-6"><label class="form-label" for="st-ep">E-mail partenariats / régie</label><input id="st-ep" name="email_partners" type="email" class="form-control" value="{{ old('email_partners', $s['email_partners']) }}" required><p class="note mb-0">Reçoit les demandes d’annonceurs et les alertes de fin de campagne.</p></div>
+        <div class="col-md-6"><label class="form-label" for="st-er">Adresse e-mail du site</label><input id="st-er" name="email_redaction" type="email" class="form-control" value="{{ old('email_redaction', $s['email_redaction']) }}" required><p class="note mb-0">Seule adresse affichée : elle reçoit les messages, propositions, demandes d’annonceurs et alertes.</p></div>
         <div class="col-md-6"><label class="form-label" for="st-ph">Téléphone</label><input id="st-ph" name="phone" class="form-control" value="{{ old('phone', $s['phone']) }}" maxlength="40" placeholder="+225 …"></div>
         <div class="col-md-6"><label class="form-label" for="st-ad">Adresse</label><input id="st-ad" name="address" class="form-control" value="{{ old('address', $s['address']) }}" maxlength="200"></div>
       </div>
@@ -25,6 +24,8 @@
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label" for="st-le">Structure éditrice et immatriculation</label><input id="st-le" name="legal_entity" class="form-control" value="{{ old('legal_entity', $s['legal_entity']) }}" maxlength="300" placeholder="Nom, forme juridique, RCCM, siège"></div>
         <div class="col-md-6"><label class="form-label" for="st-ld">Directeur·rice de la publication</label><input id="st-ld" name="legal_director" class="form-control" value="{{ old('legal_director', $s['legal_director']) }}" maxlength="120"></div>
+        <div class="col-md-6"><label class="form-label" for="st-lp">Déclaration de publication (presse numérique)</label><input id="st-lp" name="legal_press" class="form-control" value="{{ old('legal_press', $s['legal_press']) }}" maxlength="200" placeholder="Récépissé n° …"></div>
+        <div class="col-md-6"><label class="form-label" for="st-la">Déclaration ARTCI (données personnelles)</label><input id="st-la" name="legal_data" class="form-control" value="{{ old('legal_data', $s['legal_data']) }}" maxlength="200" placeholder="Référence …"></div>
         <div class="col-12"><label class="form-label" for="st-lh">Hébergeur (nom, adresse, téléphone)</label><input id="st-lh" name="legal_host" class="form-control" value="{{ old('legal_host', $s['legal_host']) }}" maxlength="300"></div>
       </div>
       <div><label class="form-label" for="st-p">Articles par page dans les rubriques</label><select id="st-p" name="per_page" class="form-select w-auto">@foreach ([4, 6, 9, 12] as $n)<option value="{{ $n }}" @selected((int) old('per_page', $s['per_page']) === $n)>{{ $n }}</option>@endforeach</select></div>
@@ -56,6 +57,7 @@
       {!! $sw('comments_on', 'Autoriser les commentaires sous les articles') !!}
       {!! $sw('moderate', 'Relire les commentaires avant publication', 'Protection anti-spam active dans tous les cas : pot de miel, délai minimal de saisie, limitation de débit, filtre de liens.') !!}
       {!! $sw('ads_on', 'Afficher les espaces publicitaires sur le site') !!}
+      {!! $sw('ads_house', 'Afficher « Votre publicité ici » dans les emplacements libres', 'Désactivé : un emplacement sans campagne reste invisible pour les lecteurs.') !!}
       @break
     @case('mail')
       <p class="muted mb-0">Pilote d’envoi actuel : <strong>{{ config('mail.default') }}</strong> · expéditeur <strong>{{ config('mail.from.address') }}</strong>. Le serveur SMTP se règle dans le fichier <code>.env</code> (voir le README). @if (config('mail.default') === 'log')<span class="text-danger">Les e-mails sont seulement écrits dans les journaux : configurez un SMTP avant la mise en ligne.</span>@endif</p>
@@ -76,7 +78,7 @@
     <p class="muted">Si des statistiques de démonstration ont été générées à l’installation, remettez les compteurs à zéro avant la mise en ligne : la mesure repartira des vraies visites.</p>
     <div class="d-flex flex-wrap gap-2">
       <form method="POST" action="{{ route('admin.settings.purge') }}">@csrf<button class="btn btn-ghost danger-t" type="submit" data-confirm="Effacer toutes les statistiques d’audience (pages vues, passages de robots, recherches) ?" data-confirm-label="Remettre à zéro">Remettre les statistiques à zéro</button></form>
-      <form method="POST" action="{{ route('admin.settings.purge') }}">@csrf<input type="hidden" name="do" value="regen"><button class="btn btn-ghost" type="submit" data-confirm="Remplacer les statistiques par 90 jours de données de démonstration ?" data-confirm-label="Générer">Régénérer des données de démonstration</button></form>
+      @unless (app()->isProduction())<form method="POST" action="{{ route('admin.settings.purge') }}">@csrf<input type="hidden" name="do" value="regen"><button class="btn btn-ghost" type="submit" data-confirm="Remplacer les statistiques par 90 jours de données de démonstration ?" data-confirm-label="Générer">Régénérer des données de démonstration</button></form>@endunless
     </div></section>
   <section class="panel"><h2>Exports</h2>
     <ul class="plain"><li><a href="{{ route('admin.subscribers.export') }}">Abonnés (CSV)</a></li><li><a href="{{ route('admin.stats.export') }}">Statistiques (CSV)</a></li></ul>

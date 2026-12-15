@@ -7,7 +7,7 @@
   $px = $s?->pixels();
   $hasImg = $ads->contains(fn ($a) => $a->hasVisual());
 @endphp
-@if (setting('ads_on') && $s)
+@if (setting('ads_on') && $s && ($ads->isNotEmpty() || setting('ads_house')))
 <aside class="ad ad-{{ $pos }} {{ $hasImg ? 'has-img' : '' }}" aria-label="Espace publicitaire {{ $s->name }}" @if ($px) style="--ar: {{ $px[0] }} / {{ $px[1] }}" @endif>
   <span class="ad-tag">Publicité</span>
   @if ($ads->isNotEmpty())

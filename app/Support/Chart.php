@@ -42,12 +42,12 @@ class Chart
         return $svg.'</svg>';
     }
 
-    public static function bars(array $labels, array $values, int $h = 220, ?float $hot = null, bool $showAxis = true): string
+    public static function bars(array $labels, array $values, int $h = 220, ?float $hot = null, bool $showAxis = true, int $w = 900): string
     {
-        $w = 900; $pb = $showAxis ? 24 : 4; $max = max(1, ...$values ?: [1]);
-        $n = max(1, count($values)); $gap = 6; $bw = ($w - $gap * ($n - 1)) / $n;
+        $pb = $showAxis ? 24 : 4; $max = max(1, ...$values ?: [1]);
+        $n = max(1, count($values)); $gap = $w < 600 ? 3 : 6; $bw = ($w - $gap * ($n - 1)) / $n;
         $svg = '<svg class="vx-chart" viewBox="0 0 '.$w.' '.$h.'" preserveAspectRatio="none" role="img" aria-label="Graphique des statistiques">';
-        $step = max(1, (int) ceil($n / 12));
+        $step = max(1, (int) ceil($n / ($w < 600 ? 8 : 12)));
         foreach ($values as $i => $v) {
             $bh = ($h - $pb - 4) * $v / $max; $xx = $i * ($bw + $gap);
             $cls = $hot !== null && $v >= $hot ? 'bar hot' : 'bar';

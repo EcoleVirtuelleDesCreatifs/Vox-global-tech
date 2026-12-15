@@ -18,7 +18,7 @@
       <div class="slot-prev sp-{{ $s->code }}"><span>{{ $s->size }}</span></div>
       <h3>{{ $s->name }}</h3><p class="meta">{{ $s->location }}</p>
       <p class="mb-2 {{ $live->isNotEmpty() ? 'ok-t' : 'muted' }}">
-        @if ($live->isEmpty()) Libre : « Votre publicité ici »
+        @if ($live->isEmpty()) Libre{{ setting('ads_house') ? ' : « Votre publicité ici »' : '' }}
         @else {{ $live->count() }} annonce(s) en rotation · {{ $live->pluck('advertiser')->unique()->implode(', ') }}@endif
       </p>
       <button class="mini-btn" type="button" data-toggle="rot-{{ $s->code }}" aria-expanded="false" aria-controls="rot-{{ $s->code }}">Rotation : {{ $s->rotation_seconds }} s · {{ $s->rotation_order === 'priorite' ? 'priorité' : 'aléatoire' }}</button>
@@ -58,7 +58,7 @@
         <form method="POST" action="{{ route('admin.ads.destroy', $c) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer la campagne {{ $c->advertiser }} ?">Supprimer</button></form></td>
     </tr>
   @empty
-    <tr><td colspan="10" class="text-center muted py-4">Aucune campagne. Les espaces affichent « Votre publicité ici » avec un lien vers la page Annoncer.</td></tr>
+    <tr><td colspan="10" class="text-center muted py-4">Aucune campagne. Les espaces libres restent masqués, sauf si « Votre publicité ici » est activé dans Réglages avec un lien vers la page Annoncer.</td></tr>
   @endforelse
   </tbody></table></div></div>
 @endsection

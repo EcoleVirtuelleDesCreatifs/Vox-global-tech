@@ -3,7 +3,7 @@
 <div class="wrap">
   <header class="page-head"><h1>Contact</h1><p class="lead-muted">Une question, une correction, une idée de sujet ? Écrivez à la rédaction.</p></header>
   <div class="form-shell" id="formulaire">
-    <div><dl class="spec"><div><dt>Rédaction</dt><dd><a href="mailto:{{ setting('email_redaction') }}">{{ setting('email_redaction') }}</a></dd></div><div><dt>Partenariats</dt><dd><a href="mailto:{{ setting('email_partners') }}">{{ setting('email_partners') }}</a></dd></div>@if (setting('phone'))<div><dt>Téléphone</dt><dd>{{ setting('phone') }}</dd></div>@endif</dl></div>
+    <div><dl class="spec"><div><dt>E-mail</dt><dd><a href="mailto:{{ setting('email_redaction') }}">{{ setting('email_redaction') }}</a></dd></div>@if (setting('phone'))<div><dt>Téléphone</dt><dd>{{ setting('phone') }}</dd></div>@endif</dl></div>
     <div class="form-card">
       @if (session('contact_sent'))
         <div class="success"><h3>Message envoyé.</h3><p class="muted">Un accusé de réception vous a été envoyé par e-mail. Nous vous répondrons rapidement.</p><a class="btn btn-ink" href="{{ route('contact') }}">Nouveau message</a></div>

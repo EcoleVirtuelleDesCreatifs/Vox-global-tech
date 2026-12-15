@@ -138,13 +138,24 @@ class Article extends Model
     {
         $parts = [];
         foreach ($this->blocks() as $b) {
-            if (! empty($b['p'])) $parts[] = $b['p'];
+            if (! empty($b['p'])) $parts[] = self::stripMarkup($b['p']);
             elseif (! empty($b['h'])) $parts[] = $b['h'];
             elseif (! empty($b['q'])) $parts[] = '« '.$b['q'].' »'.(! empty($b['who']) ? ' — '.$b['who'] : '');
             elseif (! empty($b['qa'])) $parts[] = $b['qa'][0]."\n".$b['qa'][1];
         }
 
         return implode("\n\n", $parts);
+    }
+
+    /** Retire la syntaxe de mise en forme (gras, liens, listes…) pour les flux, les compteurs et les moteurs. */
+    public static function stripMarkup(string $text): string
+    {
+        if (! preg_match('/[*_`\\\\\[\]|~#>]|^\s*(?:[-+]|\d+\.)\s/m', $text)) {
+            return $text;
+        }
+        $html = preg_replace(['~</(li|p|tr|h[1-6])>~', '~</t[hd]>~', '~<br\s*/?>~'], ["\n", ' ', "\n"], self::renderText($text));
+
+        return trim(preg_replace("/[ \t]*\n\s*/", "\n", html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
 
     public function wordCount(): int

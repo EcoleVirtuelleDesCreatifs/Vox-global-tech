@@ -37,8 +37,9 @@
 @if ($seo->markdown)<link rel="alternate" type="text/markdown" title="Version Markdown" href="{{ $seo->markdown }}">@endif
 <link rel="help" type="text/plain" href="{{ route('llms') }}" title="llms.txt">
 <link rel="manifest" href="{{ route('manifest') }}">
-<link rel="icon" href="{{ asset('assets/img/favicon.svg') }}" type="image/svg+xml">
-<link rel="apple-touch-icon" href="{{ asset('assets/img/logo-512.png') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+<link rel="icon" href="{{ asset('assets/img/favicon.svg') }}" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="{{ asset('assets/img/icon-180.png') }}">
 <link rel="preload" href="{{ asset('assets/fonts/outfit-var.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset('assets/vendor/bootstrap.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
@@ -119,7 +120,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
         <div><h2>Rubriques</h2>@foreach ($navRubriques as $r)<a href="{{ route('rubrique', $r) }}">{{ $r->name }}</a>@endforeach</div>
         <div><h2>À découvrir</h2><a href="{{ route('dossiers') }}">Dossiers spéciaux</a><a href="{{ route('bibliotheque') }}">Bibliothèque</a><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('proposer') }}">Proposer un talent</a><a href="{{ route('feed') }}">Flux RSS</a></div>
         <div><h2>Le média</h2><a href="{{ route('apropos') }}">À propos</a><a href="{{ route('charte') }}">Charte éditoriale</a><a href="{{ route('apropos') }}#ab-equipe">La rédaction</a><a href="{{ route('annoncer') }}">Annoncer</a></div>
-        <div><h2>Informations</h2><a href="{{ route('contact') }}">Contact</a><a href="{{ route('mentions') }}">Mentions légales</a><a href="{{ route('confidentialite') }}">Politique de confidentialité</a></div>
+        <div><h2>Informations</h2><a href="{{ route('contact') }}">Contact</a><a href="{{ route('mentions') }}">Mentions légales</a><a href="{{ route('confidentialite') }}">Politique de confidentialité</a><a href="{{ route('conditions') }}">Conditions d’utilisation</a><a href="{{ route('plan') }}">Plan du site</a></div>
         <div><h2>Suivre VTG</h2>
           @php($social = array_filter((array) setting('social')))
           @foreach (['facebook' => 'Facebook', 'linkedin' => 'LinkedIn', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'x' => 'X (Twitter)'] as $k => $lbl)
@@ -128,7 +129,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
           @if (!$social)<a href="{{ route('contact') }}">Nous contacter</a>@endif
         </div>
       </div>
-      <div class="foot-bottom"><span>© {{ date('Y') }} {{ setting('name') }} · Révéler les talents. Explorer les innovations. Décrypter la Tech.</span><nav class="foot-links" aria-label="Plan du site"><a href="{{ route('sitemap') }}">Plan du site</a><a href="{{ route('llms') }}">llms.txt</a></nav></div>
+      <div class="foot-bottom"><span>© {{ date('Y') }} {{ setting('name') }} · Révéler les talents. Explorer les innovations. Décrypter la Tech.</span><span>Site officiel</span></div>
     </div>
   </footer>
 

@@ -52,7 +52,7 @@ class EditorialSeeder extends Seeder
             ]);
             $ids = Article::whereIn('slug', array_column($items, 'slug'))->pluck('id')->all();
             $dossier->articles()->syncWithoutDetaching($ids);
-            foreach (['maintenance' => false, 'ads_on' => false, 'indexnow' => false, 'weekly_report' => false] as $key => $value) {
+            foreach (['maintenance' => false, 'ads_on' => false, 'weekly_report' => false] as $key => $value) {
                 \App\Models\Setting::firstOrCreate(['key' => $key], ['value' => $value]);
             }
         });

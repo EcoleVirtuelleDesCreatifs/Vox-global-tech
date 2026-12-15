@@ -157,6 +157,10 @@ class Diagnostic
         $out[] = $this->c($last && now()->diffInDays($last, true) <= 3 ? 'ok' : 'warn', 'Fraîcheur', $last ? 'Dernière publication '.\Illuminate\Support\Carbon::parse($last)->diffForHumans().'.' : 'Aucune publication.');
         $short = Article::published()->get()->filter(fn ($a) => $a->wordCount() < 150)->count();
         $out[] = $this->c($short === 0 ? 'ok' : 'warn', 'Contenus courts', $short ? $short.' article(s) de moins de 150 mots (« contenu mince » pour Google).' : 'Aucun.');
+        $social = count(array_filter((array) setting('social')));
+        $out[] = $this->c($social >= 2 ? 'ok' : 'warn', 'Réseaux sociaux officiels', $social ? $social.' compte(s) relié(s) au site.' : 'Aucun : ajoutez vos comptes dans Réglages › Réseaux sociaux pour que Google relie la marque à ses profils.');
+        $decl = filled(setting('legal_press')) && filled(setting('legal_data'));
+        $out[] = $this->c($decl ? 'ok' : 'warn', 'Déclarations officielles', $decl ? 'Publication et données personnelles : références affichées.' : 'Renseignez la déclaration de publication et la déclaration ARTCI dans Réglages › Général, une fois obtenues.');
         $exp = Campaign::where('active', true)->whereDate('ends_on', '<', now())->count();
         $legal = filled(setting('legal_entity')) && filled(setting('legal_director'));
         $out[] = $this->c($legal ? 'ok' : 'warn', 'Mentions légales', $legal ? 'Éditeur et directeur·rice de la publication renseignés.' : 'Incomplètes : renseignez la structure éditrice et le ou la directeur·rice dans Réglages › Général.');

@@ -15,21 +15,21 @@
     @can('edit-others')<button class="mini-btn" name="do" value="feature">Mettre à la une</button><button class="mini-btn" name="do" value="unfeature">Retirer de la une</button><button class="mini-btn danger" name="do" value="delete" data-confirm="Supprimer définitivement les articles sélectionnés ?">Supprimer</button>@endcan
     <button class="mini-btn" type="button" data-bulk-clear>Annuler</button></div>
   <div class="panel p-0"><div class="table-wrap" tabindex="0"><table class="tbl tbl-articles">
-    <thead><tr><th class="cb"><input class="form-check-input" type="checkbox" data-check-all aria-label="Tout sélectionner"></th><th>Article</th><th>Type</th><th>Rubrique</th><th>Auteur</th><th>Date</th><th class="num">Lectures</th><th>Statut</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+    <thead><tr><th class="cb"><input class="form-check-input" type="checkbox" data-check-all aria-label="Tout sélectionner"></th><th>Article</th><th>Rubrique</th><th>Date</th><th class="num">Lectures</th><th>Statut</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
       @forelse ($articles as $a)
         @php($st = $a->effectiveStatus())
         <tr>
           <td class="cb"><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $a->id }}" aria-label="Sélectionner {{ $a->title }}"></td>
           <td class="t-title"><div class="art-cell"><a class="art-thumb" href="{{ route('admin.articles.edit', $a->id) }}" tabindex="-1" aria-hidden="true">@if ($a->cover?->thumb())<img src="{{ $a->cover->thumb() }}" alt="" width="92" height="58" loading="lazy" decoding="async">@else<span>Sans image</span>@endif</a>
-            <div><a href="{{ route('admin.articles.edit', $a->id) }}">{{ $a->title }}</a>@if ($a->is_featured)<span class="une-b">À la une</span>@endif</div></div></td>
-          <td>{{ \App\Models\Article::TYPES[$a->type] ?? $a->type }}</td><td>{{ $a->rubrique?->name }}</td><td>{{ $a->author?->name }}</td><td>{{ $a->published_at?->format('d/m/Y H:i') }}</td><td class="num">{{ nf($a->views) }}</td>
+            <div><a href="{{ route('admin.articles.edit', $a->id) }}">{{ $a->title }}</a>@if ($a->is_featured)<span class="une-b">À la une</span>@endif<div class="meta">{{ \App\Models\Article::TYPES[$a->type] ?? $a->type }}@if ($a->author) · {{ $a->author->name }}@endif</div></div></div></td>
+          <td>{{ $a->rubrique?->name }}</td><td>{{ $a->published_at?->format('d/m/Y H:i') }}</td><td class="num">{{ nf($a->views) }}</td>
           <td>@if ($st === 'programmé')<span class="status sched">Programmé</span>@else
             @can('publish')<button type="submit" form="tg-{{ $a->id }}" class="status {{ $st === 'publié' ? 'ok' : 'draft' }}" aria-label="Statut : {{ $st }}. Changer">{{ $st === 'publié' ? 'Publié' : 'Brouillon' }}</button>@else<span class="status {{ $st === 'publié' ? 'ok' : 'draft' }}">{{ ucfirst($st) }}</span>@endcan @endif</td>
           <td><div class="acts"><a class="mini-btn" href="{{ $a->url() }}" target="_blank">Voir</a><a class="mini-btn" href="{{ route('admin.articles.edit', $a->id) }}">Modifier</a>@can('edit-others')<button class="mini-btn danger" type="submit" form="del-{{ $a->id }}" data-confirm="Supprimer « {{ $a->title }} » ?">Supprimer</button>@endcan</div></td>
         </tr>
       @empty
-        <tr><td colspan="9" class="text-center muted py-4">Aucun article ne correspond.</td></tr>
+        <tr><td colspan="7" class="text-center muted py-4">Aucun article ne correspond.</td></tr>
       @endforelse
     </tbody></table></div></div>
 </form>

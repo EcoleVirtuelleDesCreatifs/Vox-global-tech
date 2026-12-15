@@ -35,7 +35,7 @@
     <section id="ab-equipe"><h2>La rédaction</h2>
       <div class="team">@foreach ($authors as $a)<a href="{{ route('auteur', $a) }}" class="member"><span class="av lg" aria-hidden="true">{{ $a->initials() }}</span><span class="by-name">{{ $a->name }}</span><span class="meta">{{ $a->role }}</span></a>@endforeach</div></section>
     <section id="ab-contact"><h2>Contact</h2>
-      <dl class="spec"><div><dt>Rédaction</dt><dd><a href="mailto:{{ setting('email_redaction') }}">{{ setting('email_redaction') }}</a></dd></div><div><dt>Partenariats et publicité</dt><dd><a href="mailto:{{ setting('email_partners') }}">{{ setting('email_partners') }}</a></dd></div>@if (setting('phone'))<div><dt>Téléphone</dt><dd>{{ setting('phone') }}</dd></div>@endif<div><dt>Projet initié par</dt><dd>École Virtuelle des Créatifs (EVC)</dd></div></dl>
+      <dl class="spec"><div><dt>E-mail</dt><dd><a href="mailto:{{ setting('email_redaction') }}">{{ setting('email_redaction') }}</a></dd></div>@if (setting('phone'))<div><dt>Téléphone</dt><dd>{{ setting('phone') }}</dd></div>@endif<div><dt>Projet initié par</dt><dd>École Virtuelle des Créatifs (EVC)</dd></div></dl>
       <a class="btn btn-ink" href="{{ route('contact') }}">Écrire à la rédaction</a></section>
   </div>
 </div>

@@ -1,0 +1,1 @@
+<nav class="legal-nav" aria-label="Informations juridiques">@foreach (['mentions' => 'Mentions légales', 'confidentialite' => 'Politique de confidentialité', 'conditions' => 'Conditions d’utilisation', 'charte' => 'Charte éditoriale'] as $r => $l)@unless (request()->routeIs($r))<a href="{{ route($r) }}">{{ $l }}</a>@endunless @endforeach</nav>

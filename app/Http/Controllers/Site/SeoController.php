@@ -19,15 +19,15 @@ class SeoController extends Controller
     public function robots()
     {
         $ai = (bool) setting('ai_crawlers');
-        $lines = ['# '.setting('name').' — robots.txt', 'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /recherche', 'Disallow: /api/', 'Disallow: /nl/', 'Disallow: /pub/', 'Disallow: /*?*tri=', ''];
+        // Un robot nommé ignore le groupe « * » : les zones privées sont donc répétées pour les IA
+        $private = ['Disallow: /admin', 'Disallow: /recherche', 'Disallow: /api/', 'Disallow: /nl/', 'Disallow: /pub/', 'Disallow: /newsletter/', 'Disallow: /*?*tri=', 'Disallow: /*?*opportunite='];
+        $lines = ['# '.setting('name').' — robots.txt du site officiel', 'User-agent: *', 'Allow: /', ...$private, ''];
         $lines[] = '# Moteurs de réponse et assistants IA (GEO) : '.($ai ? 'autorisés' : 'bloqués');
-        foreach (array_keys(array_filter(Analytics::BOTS, fn ($k) => $k === 'ai')) as $bot) {
-            $lines[] = 'User-agent: '.$bot;
-            $lines[] = $ai ? 'Allow: /' : 'Disallow: /';
-            if ($ai) {
-                $lines[] = 'Disallow: /admin';
-            }
-            $lines[] = '';
+        $bots = array_keys(array_filter(Analytics::BOTS, fn ($k) => $k === 'ai'));
+        if ($ai) {
+            array_push($lines, ...array_map(fn ($b) => 'User-agent: '.$b, $bots), ...['Allow: /', ...$private, '']);
+        } else {
+            foreach ($bots as $bot) array_push($lines, 'User-agent: '.$bot, 'Disallow: /', '');
         }
         $lines[] = 'Sitemap: '.route('sitemap');
         $lines[] = '# Résumé du média pour les modèles de langage : '.route('llms');
@@ -66,8 +66,9 @@ class SeoController extends Controller
         $news = false;
         switch ($part) {
             case 'pages':
-                $urls[] = [route('home'), now(), 'hourly', '1.0'];
-                foreach (['dossiers', 'bibliotheque', 'newsletter', 'proposer', 'apropos', 'charte', 'annoncer', 'contact', 'mentions', 'confidentialite'] as $r) {
+                $last = Article::published()->max('updated_at');
+                $urls[] = [route('home'), $last, 'hourly', '1.0'];
+                foreach (array_filter(['dossiers', Publication::exists() ? 'bibliotheque' : null, 'newsletter', 'proposer', 'apropos', 'charte', 'annoncer', 'contact', 'mentions', 'confidentialite', 'conditions', 'plan']) as $r) {
                     $urls[] = [route($r), null, 'monthly', in_array($r, ['dossiers', 'bibliotheque'], true) ? '0.7' : '0.4'];
                 }
                 break;
@@ -85,10 +86,17 @@ class SeoController extends Controller
                 }
                 break;
             case 'taxonomies':
-                foreach (Rubrique::orderBy('position')->get() as $r) $urls[] = [route('rubrique', $r), null, 'daily', '0.8'];
-                foreach (Theme::all() as $t) $urls[] = [route('theme', $t), null, 'daily', '0.6'];
-                foreach (Dossier::all() as $d) $urls[] = [route('dossier', $d), $d->updated_at, 'weekly', '0.7'];
-                foreach (Author::all() as $au) $urls[] = [route('auteur', $au), null, 'weekly', '0.5'];
+                $live = fn ($q) => $q->published();
+                $subs = Article::published()->whereNotNull('sub')->selectRaw('rubrique_id, sub, MAX(updated_at) as m')->groupBy('rubrique_id', 'sub')->get()->groupBy('rubrique_id');
+                foreach (Rubrique::orderBy('position')->get() as $r) {
+                    $urls[] = [route('rubrique', $r), Article::published()->where('rubrique_id', $r->id)->max('updated_at'), 'daily', '0.8'];
+                    foreach ($subs->get($r->id, collect()) as $s) {
+                        if (in_array($s->sub, $r->subs ?? [], true)) $urls[] = [route('rubrique', [$r, 'sous' => $s->sub]), $s->m, 'weekly', '0.6'];
+                    }
+                }
+                foreach (Theme::whereHas('articles', $live)->get() as $t) $urls[] = [route('theme', $t), null, 'daily', '0.6'];
+                foreach (Dossier::whereHas('articles', $live)->get() as $d) $urls[] = [route('dossier', $d), $d->updated_at, 'weekly', '0.7'];
+                foreach (Author::whereHas('articles', $live)->get() as $au) $urls[] = [route('auteur', $au), null, 'weekly', '0.5'];
                 break;
             case 'publications':
                 foreach (Publication::all() as $p) $urls[] = [$p->url(), $p->updated_at, 'monthly', '0.6'];
@@ -116,26 +124,45 @@ class SeoController extends Controller
     public function llms()
     {
         $txt = Cache::remember('vox.llms', 900, function () {
-            $out = '# '.setting('name')."\n\n> ".setting('seo_description')."\n\n";
-            $out .= setting('name').' (VTG) est un média numérique international francophone, initié par l’École Virtuelle des Créatifs (EVC), basé à Abidjan (Côte d’Ivoire). '
-                ."Il découvre et valorise les talents, startups, inventions et initiatives technologiques, avec une attention particulière à l’Afrique et aux écosystèmes émergents. "
-                ."Ligne éditoriale : Révéler les talents · Explorer les innovations · Décrypter la Tech. Les contenus sont vérifiés selon une charte publique ; faits, opinions et contenus sponsorisés sont clairement distingués.\n\n";
+            $live = fn ($q) => $q->published();
+            $clean = fn (?string $t) => trim(preg_replace('/\s+/', ' ', strtr((string) $t, ['[' => '(', ']' => ')'])));
+            $link = fn (string $label, string $url, ?string $note = null) => '- ['.$clean($label).']('.$url.')'.($note ? ': '.$clean($note) : '')."\n";
+            $out = '# '.setting('name')."\n\n> ".$clean(setting('seo_description'))."\n\n";
+            $out .= setting('name').' (VTG) est un média numérique francophone initié par l’École Virtuelle des Créatifs (EVC), basé à Abidjan (Côte d’Ivoire). '
+                ."Il couvre les talents, les startups et les innovations technologiques, avec une attention particulière à l’Afrique.\n\n"
+                .'- Site officiel : '.route('home')."\n"
+                ."- Langue : français\n"
+                .'- Articles publiés : '.Article::published()->count()."\n"
+                .'- Dernière publication : '.(Article::published()->latestFirst()->first()?->published_at?->toDateString() ?? 'aucune')."\n"
+                ."- Chaque article existe en Markdown : ajoutez « .md » à son adresse.\n"
+                ."- Pour citer un article : titre, auteur, « ".setting('name')." », date de publication et lien vers la page d’origine (sans « .md »).\n"
+                ."- Les faits, analyses, opinions, annonces et contenus sponsorisés sont distingués ; les sources figurent en fin d’article.\n\n";
             $out .= "## Rubriques\n\n";
-            foreach (Rubrique::orderBy('position')->get() as $r) {
-                $out .= '- ['.$r->name.']('.route('rubrique', $r).'): '.$r->description."\n";
+            foreach (Rubrique::orderBy('position')->get() as $r) $out .= $link($r->name, route('rubrique', $r), $r->description);
+            if (($dossiers = Dossier::whereHas('articles', $live)->orderBy('position')->get())->isNotEmpty()) {
+                $out .= "\n## Dossiers spéciaux\n\n";
+                foreach ($dossiers as $d) $out .= $link($d->title, route('dossier', $d), $d->chapo);
+            }
+            $recent = Article::published()->latestFirst()->limit(40)->get();
+            $facts = Article::published()->whereNotNull('verdict')->latestFirst()->limit(10)->get();
+            if ($facts->isNotEmpty()) {
+                $out .= "\n## Vérification des faits\n\n";
+                foreach ($facts as $a) $out .= $link($a->title, route('article.md', $a), 'Verdict : '.($a->verdict['label'] ?? '').'. '.($a->verdict['text'] ?? ''));
             }
             $out .= "\n## Articles récents\n\n";
-            foreach (Article::published()->with('rubrique')->latestFirst()->limit(60)->get() as $a) {
-                $out .= '- ['.$a->title.']('.route('article.md', $a).'): '.$a->chapo.' ('.$a->label().', '.optional($a->published_at)->toDateString().")\n";
-            }
-            $out .= "\n## Dossiers spéciaux\n\n";
-            foreach (Dossier::orderBy('position')->get() as $d) {
-                $out .= '- ['.$d->title.']('.route('dossier', $d).'): '.$d->chapo."\n";
-            }
-            $out .= "\n## À propos et confiance\n\n- [À propos]( ".route('apropos')."): mission, valeurs, rédaction\n- [Charte éditoriale](".route('charte')."): règles de vérification et corrections\n- [Contact](".route('contact')."): rédaction et partenariats\n\n";
-            $out .= "## Optional\n\n- [Texte intégral des articles récents](".route('llms.full').")\n- [Flux RSS](".route('feed').")\n- [Plan du site](".route('sitemap').")\n";
+            foreach ($recent as $a) $out .= $link($a->title, route('article.md', $a), $a->chapo.' ('.$a->label().', '.$a->published_at->toDateString().')');
+            $out .= "\n## À propos et confiance\n\n"
+                .$link('À propos', route('apropos'), 'mission, valeurs et rédaction')
+                .$link('Charte éditoriale', route('charte'), 'règles de vérification et de correction')
+                .$link('Mentions légales', route('mentions'), 'éditeur, hébergeur et droit de réponse')
+                .$link('Conditions d’utilisation', route('conditions'), 'règles de citation et de reprise')
+                .$link('Contact', route('contact'), 'rédaction et partenariats');
+            $themes = Theme::whereHas('articles', $live)->orderBy('name')->get();
+            $out .= "\n## Optional\n\n";
+            foreach ($themes as $t) $out .= $link('Thématique : '.$t->name, route('theme', $t));
+            $out .= $link('Texte intégral des articles récents', route('llms.full')).$link('Flux RSS', route('feed')).$link('Flux JSON', route('feed.json')).$link('Plan du site XML', route('sitemap'));
 
-            return str_replace('( ', '(', $out);
+            return $out;
         });
 
         return response($txt, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
@@ -169,7 +196,7 @@ class SeoController extends Controller
             $xml .= '<item><title>'.e($a->title).'</title><link>'.e($a->url()).'</link><guid isPermaLink="true">'.e($a->url()).'</guid>'
                 .'<pubDate>'.$a->published_at->toRssString().'</pubDate><dc:creator>'.e($a->author?->name ?? setting('name')).'</dc:creator>'
                 .'<category>'.e($a->rubrique?->name).'</category><description>'.e($a->chapo).'</description>'
-                .'<content:encoded><![CDATA['.nl2br(e($a->plainText())).']]></content:encoded>'
+                .'<content:encoded><![CDATA['.str_replace(']]>', ']]&gt;', Article::editorHtml($a->bodyToText())).']]></content:encoded>'
                 .'<media:content url="'.e($a->cover?->url() ?: route('og.article', $a)).'" medium="image" type="'.e($a->cover?->mime ?: 'image/png').'" width="'.($a->cover?->width ?: 1200).'" height="'.($a->cover?->height ?: 630).'"/></item>';
         }
 
@@ -201,7 +228,7 @@ class SeoController extends Controller
         return response()->json([
             'name' => setting('name'), 'short_name' => 'VOX TECH', 'description' => setting('tagline'), 'lang' => 'fr', 'start_url' => '/',
             'display' => 'standalone', 'background_color' => '#F6F5F2', 'theme_color' => '#111214',
-            'icons' => [['src' => asset('assets/img/favicon.svg'), 'sizes' => 'any', 'type' => 'image/svg+xml'], ['src' => asset('assets/img/logo-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable']],
+            'icons' => [['src' => asset('assets/img/favicon.svg'), 'sizes' => 'any', 'type' => 'image/svg+xml'], ['src' => asset('assets/img/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png'], ['src' => asset('assets/img/logo-512.png'), 'sizes' => '512x512', 'type' => 'image/png']],
         ], 200, ['Content-Type' => 'application/manifest+json']);
     }
 
