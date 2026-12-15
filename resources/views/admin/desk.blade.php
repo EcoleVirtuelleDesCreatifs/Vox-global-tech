@@ -34,7 +34,7 @@
       @if ($t->angle)<p class="mb-2"><b>Angle :</b> {{ $t->angle }}</p>@endif
       @if ($t->why)<p class="muted mb-2">{{ $t->why }}</p>@endif
       <ul class="dk-src">@foreach ($t->sources as $s)<li><a href="{{ $s['url'] }}" target="_blank" rel="noopener noreferrer">{{ $s['name'] }}</a><span>{{ $s['title'] }}</span></li>@endforeach</ul>
-      <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="d-flex gap-2 flex-wrap">@csrf @if ($ready)<button class="btn btn-red btn-sm" type="submit" formaction="{{ route('admin.desk.draft', $t) }}">Rédiger avec l’IA</button>@endif<button class="btn {{ $ready ? 'btn-ghost' : 'btn-ink' }} btn-sm" name="status" value="retenu" type="submit">Retenir</button><button class="btn btn-ghost btn-sm" name="status" value="écarté" type="submit">Écarter</button></form>
+      <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="d-flex gap-2 flex-wrap">@csrf <button class="btn btn-red btn-sm" type="submit" formaction="{{ route('admin.desk.draft', $t) }}">Rédiger et ouvrir l’article</button><button class="btn btn-ghost btn-sm" name="status" value="retenu" type="submit">Retenir</button><button class="btn btn-ghost btn-sm" name="status" value="écarté" type="submit">Écarter</button></form>
       @include('admin.desk-edit', ['t' => $t])
     </article>
   @empty
@@ -47,12 +47,13 @@
   @forelse ($kept as $t)
     @php($st = match (true) { $t->inProgress() => ['sched', \App\Models\NewsTopic::STEPS[$t->draft_state].'…'], $t->draft_state === 'echec' => ['dk-ko', 'Échec'], $t->article?->isLive() => ['ok', 'Publié'], $t->article?->status === 'programmé' => ['ok', 'Programmé'], $t->needsReview() && $t->article => ['sched', 'À relire'], (bool) $t->article => ['draft', 'Brouillon'], default => ['draft', 'À écrire'] })
     <div class="tx-row dk-kept"><div><b>{{ $t->article?->title ?? $t->title }}</b><span class="meta d-block">{{ ($t->article?->rubrique ?? $t->rubrique)?->name ?? 'Sans rubrique' }}@if ($t->article) · {{ $t->article->isLive() ? 'en ligne depuis le' : 'créneau du' }} {{ $t->article->published_at?->format('d/m à H:i') }}@else · retenu le {{ $t->updated_at->format('d/m') }}@endif @if ($t->draft_state === 'echec')<span class="dk-err d-block">{{ $t->draft_error }}</span>@endif</span></div>
+      @if ($t->inProgress())<a class="mini-btn" href="{{ route('admin.desk.writing', $t) }}">Suivre</a>@endif
       <span class="status {{ $st[0] }}">{{ $st[1] }}</span>
-      @if ($t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.edit', $t->article_id) }}">{{ $t->needsReview() ? 'Relire et modifier' : 'Modifier' }}</a>@endif
+      @if ($t->article && ! $t->inProgress())<a class="mini-btn {{ $t->needsReview() ? 'dk-main' : '' }}" href="{{ route('admin.articles.edit', $t->article_id) }}">{{ $t->needsReview() ? 'Relire et modifier' : 'Modifier' }}</a>@endif
       @if (! $t->inProgress() && (! $t->article || $t->draft_state === 'echec'))
-        @if ($ready)<form method="POST" action="{{ route('admin.desk.draft', $t) }}" class="inline-form">@csrf<button class="mini-btn" type="submit">{{ $t->draft_state === 'echec' ? 'Réessayer' : 'Rédiger avec l’IA' }}</button></form>@endif
+        <form method="POST" action="{{ route('admin.desk.draft', $t) }}" class="inline-form">@csrf<button class="mini-btn dk-main" type="submit">{{ $t->draft_state === 'echec' ? 'Réessayer' : 'Rédiger et ouvrir l’article' }}</button></form>
       @endif
-      @if (! $t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.create', ['sujet' => $t->id]) }}">Écrire moi-même</a>
+      @if (! $t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.create', ['sujet' => $t->id]) }}">Page vide</a>
       <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="inline-form">@csrf<button class="mini-btn" name="status" value="écarté" type="submit">Écarter</button></form>
       <div class="dk-full">@include('admin.desk-edit', ['t' => $t])</div>@endif</div>
   @empty<div class="empty"><p>Les sujets que vous choisissez arrivent ici : en rédaction, à relire, puis publiés.</p></div>

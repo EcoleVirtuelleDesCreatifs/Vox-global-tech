@@ -70,20 +70,48 @@ class DeskController extends Controller
         }
     }
 
+    /** « Rédiger et ouvrir l'article » : écrit l'article si besoin, puis l'ouvre dans l'éditeur. */
     public function draft(NewsTopic $topic, Claude $claude)
     {
-        if (! $claude->ready()) {
-            return back()->with('err', 'Ajoutez d’abord votre clé API dans l’onglet Réglages.');
+        if ($topic->article_id && $topic->draft_state !== 'echec') {
+            return redirect()->route($topic->inProgress() ? 'admin.desk.writing' : 'admin.articles.edit', $topic->inProgress() ? $topic : $topic->article_id);
         }
-        if ($topic->inProgress() || ($topic->draft_state === 'pret' && $topic->article_id)) {
-            return back()->with('err', 'Ce brouillon est déjà prêt ou en préparation.');
+        if ($claude->ready() && ! $topic->inProgress()) {
+            Writer::queue($topic);
+            $topic->update(['chosen_by' => auth()->id()]);
+            ActivityLog::record('a demandé un brouillon sur « '.$topic->title.' »');
+            $this->background('vox:rediger');
         }
-        Writer::queue($topic);
-        $topic->update(['chosen_by' => auth()->id()]);
-        ActivityLog::record('a demandé un brouillon sur « '.$topic->title.' »');
-        $this->background('vox:rediger');
 
-        return redirect()->route('admin.desk', ['onglet' => 'retenus'])->with('ok', 'Rédaction lancée. Comptez quelques minutes.');
+        return redirect()->route('admin.desk.writing', $topic);
+    }
+
+    /** Page d'attente : avancement, puis ouverture automatique de l'article complet. */
+    public function writing(NewsTopic $topic, Claude $claude)
+    {
+        if ($topic->article_id && ! $topic->inProgress() && $topic->draft_state !== 'echec') {
+            return redirect()->route('admin.articles.edit', $topic->article_id);
+        }
+
+        return view('admin.desk-writing', ['t' => $topic, 'ready' => $claude->ready()]);
+    }
+
+    /** Clé saisie depuis la page d'attente : elle est vérifiée, puis la rédaction démarre. */
+    public function connect(Request $r, NewsTopic $topic, Claude $claude, Settings $settings)
+    {
+        $d = $r->validate(['desk_key' => ['required', 'string', 'max:300', 'regex:/^[\x21-\x7E]+$/']], ['desk_key.required' => 'Collez votre clé API.', 'desk_key.regex' => 'La clé ne doit contenir ni espace ni accent.']);
+        $old = setting('desk_key');
+        $settings->set(['desk_key' => Crypt::encryptString($d['desk_key'])]);
+        try {
+            $claude->test();
+        } catch (RuntimeException $e) {
+            $settings->set(['desk_key' => $old]);
+
+            return back()->with('err', $e->getMessage());
+        }
+        ActivityLog::record('a enregistré une clé API pour le Desk VOX');
+
+        return $this->draft($topic, $claude);
     }
 
     public function status(Request $r, NewsTopic $topic)

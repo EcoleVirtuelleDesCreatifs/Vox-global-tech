@@ -103,7 +103,7 @@ class DeskTest extends TestCase
         $this->actingAs($this->admin());
         $this->get('/admin/desk')->assertOk()->assertSee('Sujet <b>test</b>')->assertSee('Une seule source');
         $this->post('/admin/desk/sujets/'.$t->id, ['status' => 'retenu'])->assertRedirect();
-        $this->get('/admin/desk?onglet=retenus')->assertOk()->assertSee('Écrire');
+        $this->get('/admin/desk?onglet=retenus')->assertOk()->assertSee('Rédiger et ouvrir l’article');
         $this->get('/admin/articles/nouveau?sujet='.$t->id)->assertOk()->assertSee('https://a.test/1')->assertSee('name="sujet"', false);
         $this->post('/admin/articles', ['sujet' => $t->id, 'title' => 'Mon article', 'chapo' => 'Un chapeau', 'text' => str_repeat('Contenu utile. ', 5), 'type' => 'article', 'rubrique_id' => $rub->id, 'date' => today()->toDateString(), 'action' => 'save'])->assertSessionHasNoErrors();
         $a = Article::where('title', 'Mon article')->sole();
@@ -302,5 +302,27 @@ class DeskTest extends TestCase
             $this->travelTo(today()->setTime($h, 0));
             $this->assertSame($want, $due($h), "$h h");
         }
+    }
+
+    public function test_one_click_opens_the_written_article(): void
+    {
+        config(['services.claude.key' => null]);
+        $t = NewsTopic::create(['day' => today(), 'title' => 'Sujet au Togo', 'status' => 'retenu', 'sources' => [['name' => 'A', 'title' => 'T', 'url' => 'https://a.test/1']]]);
+        $this->actingAs($this->admin());
+        $wait = '/admin/desk/sujets/'.$t->id.'/article';
+        $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect($wait);
+        $this->assertNull($t->fresh()->draft_state);
+        $this->get($wait)->assertOk()->assertSee('Enregistrer et écrire l’article');
+        Http::fake(['api.anthropic.com/v1/models/*' => Http::sequence()->push([], 401)->push(['id' => 'x']), 'api.anthropic.com/*' => Http::response([], 529)]);
+        $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_key' => 'mauvaise'])->assertSessionHas('err');
+        $this->assertNull(\App\Services\Desk\Claude::key());
+        \Illuminate\Support\Facades\Cache::put('vox.scheduler.heartbeat', now()->toIso8601String());
+        $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_key' => 'bonne'])->assertRedirect($wait);
+        $this->assertSame('recherche', $t->fresh()->draft_state);
+        $this->get($wait)->assertOk()->assertSee('en cours d’écriture')->assertSee('data-reload', false);
+        $a = Article::firstOrFail();
+        $t->update(['draft_state' => 'pret', 'article_id' => $a->id]);
+        $this->get($wait)->assertRedirect('/admin/articles/'.$a->id);
+        $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect('/admin/articles/'.$a->id);
     }
 }

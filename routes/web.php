@@ -157,6 +157,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/sujets/{topic}', 'status')->name('desk.status');
             Route::put('/sujets/{topic}', 'updateTopic')->name('desk.update');
             Route::post('/sujets/{topic}/rediger', 'draft')->middleware('throttle:20,10')->name('desk.draft');
+            Route::get('/sujets/{topic}/article', 'writing')->name('desk.writing');
+            Route::post('/sujets/{topic}/cle', 'connect')->middleware(['can:settings', 'throttle:10,1'])->name('desk.connect');
             Route::post('/sources', 'storeSource')->middleware('throttle:20,1')->name('desk.source.store');
             Route::post('/sources/{source}/etat', 'toggleSource')->name('desk.source.toggle');
             Route::delete('/sources/{source}', 'destroySource')->name('desk.source.destroy');
