@@ -114,7 +114,7 @@ class ArticleController extends Controller
             'text' => 'required|string|min:20|max:100000',
             'slug' => ['nullable', 'string', 'max:90', 'regex:/^[a-z0-9-]*$/'],
             'seo_title' => 'nullable|string|max:70',
-            'seo_description' => 'nullable|string|max:180',
+            'seo_description' => 'nullable|string|max:300',
             'sources_text' => 'nullable|string|max:3000',
             'type' => ['required', Rule::in(array_keys(Article::TYPES))],
             'nature' => ['nullable', Rule::in(Article::NATURES)],
@@ -140,7 +140,8 @@ class ArticleController extends Controller
         ]);
 
         $user = $r->user();
-        $publish = $r->input('action') === 'publish';
+        $now = $r->input('action') === 'publish_now'; // sans attendre la date prévue
+        $publish = $now || $r->input('action') === 'publish';
         $unpublish = $r->input('action') === 'unpublish';
         if (($publish || $a->isLive()) && ! $user->canDo('publish')) {
             $publish = false;
@@ -155,6 +156,9 @@ class ArticleController extends Controller
             throw ValidationException::withMessages(['desk_ok' => 'Ce brouillon vient du Desk VOX : cochez la case de relecture, en haut de la page, avant de publier.']);
         }
         $when = Carbon::parse($data['date'].' '.($data['time'] ?? '08:00'));
+        if ($now && $publish && $when->isFuture()) {
+            $when = now();
+        }
 
         $a->fill([
             'title' => trim($data['title']), 'chapo' => trim($data['chapo']), 'body' => Article::textToBody($data['text']),
@@ -194,27 +198,37 @@ class ArticleController extends Controller
         if ($publish && $topic?->needsReview()) {
             $topic->update(['reviewed_by' => $user->id, 'reviewed_at' => now(), 'final_text' => $a->bodyToText()]);
         }
-        SiteCache::flush();
+        self::quietly(fn () => SiteCache::flush());
 
         $verb = $a->wasRecentlyCreated ? 'a créé' : 'a modifié';
         if ($publish) $verb = $a->status === 'programmé' ? 'a programmé' : 'a publié';
         if ($unpublish) $verb = 'a repassé en brouillon';
-        ActivityLog::record($verb.' « '.$a->title.' »'.($a->status === 'programmé' ? ' pour le '.$a->published_at->format('d/m/Y à H:i') : ''));
+        self::quietly(fn () => ActivityLog::record($verb.' « '.$a->title.' »'.($a->status === 'programmé' ? ' pour le '.$a->published_at->format('d/m/Y à H:i') : '')));
 
         if ($a->isLive() && ! $wasLive) {
-            self::afterPublish($a);
+            self::quietly(fn () => self::afterPublish($a));
         } elseif ($a->isLive()) {
             app(IndexNow::class)->submit([$a->url()]);
         }
 
         $msg = match (true) {
-            $publish && $a->status === 'programmé' => 'Article programmé : il paraîtra le '.$a->published_at->format('d/m/Y à H:i').'.',
+            $publish && $a->status === 'programmé' => 'Article programmé : il paraîtra seul le '.$a->published_at->format('d/m/Y à H:i').'. Pour ne pas attendre, cliquez sur « Publier maintenant ».',
             $publish => 'Article publié et notifié aux moteurs de recherche.',
             $unpublish => 'Article repassé en brouillon.',
             default => 'Article enregistré.',
         };
 
         return redirect()->route('admin.articles.edit', $a->id)->with('ok', $msg);
+    }
+
+    /** L'article est déjà enregistré : un journal ou une notification en panne ne doit pas afficher d'erreur. */
+    protected static function quietly(callable $step): void
+    {
+        try {
+            $step();
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** Actions à la mise en ligne : IndexNow + e-mail à l'auteur. */
@@ -242,8 +256,8 @@ class ArticleController extends Controller
             $article->update(['status' => $live ? 'brouillon' : 'publié', 'published_at' => $live ? $article->published_at : ($article->published_at?->isFuture() ? now() : $article->published_at ?? now())]);
         }
         SiteCache::flush();
-        ActivityLog::record(($article->isLive() ? 'a publié' : 'a repassé en brouillon').' « '.$article->title.' »');
-        if ($article->isLive() && ! $live) self::afterPublish($article);
+        self::quietly(fn () => ActivityLog::record(($article->isLive() ? 'a publié' : 'a repassé en brouillon').' « '.$article->title.' »'));
+        if ($article->isLive() && ! $live) self::quietly(fn () => self::afterPublish($article));
 
         return back()->with('ok', $article->isLive() ? 'Article publié.' : 'Article repassé en brouillon.');
     }
@@ -269,7 +283,7 @@ class ArticleController extends Controller
         }
         SiteCache::flush();
         $label = ['publish' => 'publié', 'unpublish' => 'repassé en brouillon', 'delete' => 'supprimé', 'feature' => 'mis à la une', 'unfeature' => 'retiré de la une'][$data['do']];
-        ActivityLog::record('a '.$label.' '.$items->count().' article(s)');
+        self::quietly(fn () => ActivityLog::record('a '.$label.' '.$items->count().' article(s)'));
         if ($data['do'] === 'publish') app(IndexNow::class)->submit($items->map->url()->all());
 
         return back()->with('ok', $items->count().' article(s) '.$label.(($items->count() > 1) ? 's' : '').'.');
@@ -281,7 +295,7 @@ class ArticleController extends Controller
         $title = $article->title;
         $article->delete();
         SiteCache::flush();
-        ActivityLog::record('a supprimé « '.$title.' »');
+        self::quietly(fn () => ActivityLog::record('a supprimé « '.$title.' »'));
 
         return redirect()->route('admin.articles')->with('ok', 'Article supprimé.');
     }

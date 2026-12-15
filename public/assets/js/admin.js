@@ -222,6 +222,16 @@
     var ty = $("[data-type-select]", ed);
     var types = function () { $$("[data-show-type]", ed).forEach(function (b) { b.hidden = !ty || ty.value !== b.getAttribute("data-show-type"); }); };
     if (ty) { ty.addEventListener("change", types); types(); }
+    // Brouillon du Desk VOX : amener à la case de relecture au lieu d'envoyer pour rien
+    var dk = $('input[name="desk_ok"]', ed);
+    if (dk) ed.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest('button[name="action"]') : null;
+      if (!b || b.value.indexOf("publish") !== 0 || dk.checked) return;
+      e.preventDefault();
+      var d = dk.closest("details"), l = dk.closest("label"); if (d) d.open = true;
+      l.classList.add("need"); l.scrollIntoView({ block: "center" }); dk.focus({ preventScroll: true });
+      dk.addEventListener("change", function () { l.classList.remove("need"); }, { once: true });
+    });
     // Sous-rubriques dépendantes de la rubrique
     var rs = $("[data-rub-select]", ed), ss = $("[data-sub-select]", ed);
     var subs = function (keep) {

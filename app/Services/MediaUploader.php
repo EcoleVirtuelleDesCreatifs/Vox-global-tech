@@ -6,10 +6,31 @@ use App\Models\Media;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /** Téléversement dans la médiathèque : redimensionnement (2000 px max), conversion WebP, dimensions. */
 class MediaUploader
 {
+    /**
+     * Une photo décodée occupe environ 5 octets par pixel, plus une copie réduite : au-delà de la mémoire
+     * autorisée, PHP s'arrête net (erreur 500). Dans ce cas l'image est gardée telle quelle.
+     */
+    public static function fitsInMemory(string $path): bool
+    {
+        $size = @getimagesize($path);
+        if (! $size) {
+            return false;
+        }
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        $need = fn () => (int) ($size[0] * $size[1] * 5 + 2000 * 2000 * 5 + filesize($path) * 2 + 16 * 1048576);
+        if ($limit > 0 && $limit < 512 * 1048576 && memory_get_usage() + $need() > $limit) {
+            @ini_set('memory_limit', '512M'); // refusé par certains hébergeurs
+            $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        }
+
+        return $limit <= 0 || memory_get_usage() + $need() < $limit;
+    }
+
     public function store(UploadedFile $file, ?User $user = null, ?string $alt = null): Media
     {
         $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension());
@@ -19,7 +40,7 @@ class MediaUploader
         $w = $h = 0;
         $variants = [];
 
-        if ($isImage && function_exists('imagecreatefromstring') && ($src = @imagecreatefromstring(file_get_contents($file->getRealPath())))) {
+        if ($isImage && function_exists('imagecreatefromstring') && self::fitsInMemory($file->getRealPath()) && ($src = @imagecreatefromstring(file_get_contents($file->getRealPath())))) {
             [$w, $h] = [imagesx($src), imagesy($src)];
             $max = 2000;
             if (max($w, $h) > $max) {
@@ -52,6 +73,10 @@ class MediaUploader
         } else {
             $name = $base.'-'.Str::lower(Str::random(5)).'.'.$ext;
             $path = $file->storeAs($dir, $name, 'public');
+            if (! $path) {
+                throw ValidationException::withMessages(['cover_file' => 'L’image n’a pas pu être enregistrée : le dossier des médias est plein ou protégé en écriture.']);
+            }
+            [$w, $h] = $isImage ? (@getimagesize($file->getRealPath()) ?: [0, 0]) : [0, 0];
             $mime = $file->getMimeType();
         }
 

@@ -21,7 +21,7 @@
         <button class="btn btn-ghost btn-sm" type="button" data-settings-toggle aria-expanded="{{ $inSettings ? 'true' : 'false' }}" aria-controls="ae-settings">Réglages</button>
         @if ($a->exists)<a class="btn btn-ghost btn-sm ae-wide" href="{{ $a->url() }}" target="_blank">Aperçu</a>@endif
         <button class="btn {{ $canPublish ? 'btn-ghost' : 'btn-red' }} btn-sm" type="submit" name="action" value="save">Enregistrer</button>
-        @if ($canPublish)<button class="btn btn-red btn-sm" type="submit" name="action" value="publish">{{ $st === 'publié' ? 'Mettre à jour' : 'Publier' }}</button>@endif
+        @if ($canPublish)<button class="btn {{ $a->exists && $st !== 'publié' && $a->published_at?->isFuture() ? 'btn-ghost' : 'btn-red' }} btn-sm" type="submit" name="action" value="publish">{{ $st === 'publié' ? 'Mettre à jour' : ($a->exists && $a->published_at?->isFuture() ? 'Programmer' : 'Publier') }}</button>@if ($a->exists && $st !== 'publié' && $a->published_at?->isFuture())<button class="btn btn-red btn-sm" type="submit" name="action" value="publish_now">Publier maintenant</button>@endif @endif
       </div>
     </div>
     <div class="ae-tools" role="toolbar" aria-label="Mise en forme du contenu" aria-controls="e-rich">
@@ -105,7 +105,7 @@
         <div class="row g-3">
           <div class="col-12"><label class="form-label" for="e-sl">Adresse de la page</label><input id="e-sl" name="slug" class="form-control" value="{{ old('slug', $a->slug) }}" placeholder="générée depuis le titre" pattern="[a-z0-9-]*">@error('slug')<div class="field-err">{{ $message }}</div>@enderror</div>
           <div class="col-12"><label class="form-label" for="e-st">Titre pour Google</label><input id="e-st" name="seo_title" class="form-control" value="{{ old('seo_title', $a->seo_title) }}" maxlength="70" placeholder="{{ $a->title }}" data-counter="60"><div class="char-c" data-for="e-st">0 / 60</div></div>
-          <div class="col-12"><label class="form-label" for="e-sd">Description pour Google</label><textarea id="e-sd" name="seo_description" rows="2" class="form-control" maxlength="180" placeholder="{{ $a->chapo }}" data-counter="155">{{ old('seo_description', $a->seo_description) }}</textarea><div class="char-c" data-for="e-sd">0 / 155</div></div>
+          <div class="col-12"><label class="form-label" for="e-sd">Description pour Google</label><textarea id="e-sd" name="seo_description" rows="2" class="form-control" maxlength="300" placeholder="{{ $a->chapo }}" data-counter="155">{{ old('seo_description', $a->seo_description) }}</textarea><div class="char-c" data-for="e-sd">0 / 155</div></div>
         </div>
         <div class="serp" aria-label="Aperçu dans Google"><span class="serp-url">{{ parse_url(config('app.url'), PHP_URL_HOST) }} › article › <span data-serp-url>{{ $a->slug ?: 'nouvel-article' }}</span></span><span class="serp-t"><span data-serp-t>{{ $a->seoTitle() ?: 'Titre de l’article' }}</span> | {{ setting('name') }}</span><span class="serp-d" data-serp-d>{{ $a->seoDescription() ?: 'Description de l’article.' }}</span></div>
         <p class="note mt-2 mb-0">Généré automatiquement : image de partage 1200×630, données structurées NewsArticle{{ $a->type === 'interview' ? ' + FAQ' : '' }}{{ $a->type === 'factcheck' ? ' + ClaimReview' : '' }}, version Markdown pour les IA, ping IndexNow à la publication.</p>

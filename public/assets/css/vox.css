@@ -286,3 +286,8 @@ a.chip { text-decoration: none; }
 .dk-steps { list-style: none; padding: 0; margin: 0 0 1.2rem; } .dk-steps li { display: flex; align-items: center; gap: .8rem; padding: .7rem 0; border-bottom: 1px solid var(--line); color: var(--muted); } .dk-steps li::before { content: ""; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); }
 .dk-steps li.ok { color: var(--ink); } .dk-steps li.ok::before { background: var(--ok); border-color: var(--ok); } .dk-steps li.now { color: var(--ink); font-weight: 500; } .dk-steps li.now::before { border-color: var(--red); border-top-color: transparent; animation: dk-spin 1s linear infinite; } @keyframes dk-spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .dk-steps li.now::before { animation: none; } }
 .dk-if { display: none; } .dk-set:has(#dk-p option[value="gemini"]:checked) .dk-if-gemini { display: block; } .dk-set:has(#dk-p option[value="mistral"]:checked) .dk-if-mistral { display: block; } .dk-set:has(#dk-p option[value="local"]:checked) .dk-if-local { display: block; } .dk-set:has(#dk-p option[value="claude"]:checked) .dk-if-claude { display: block; }
+
+.dk-okbox.need { outline: 2px solid var(--red); outline-offset: 8px; border-radius: 6px; }
+.dk-okbox.need::after { content: "Cochez ici, puis publiez."; color: var(--red-text); font-weight: 600; }
+.flash-msg + .ae { margin-top: 0; }
+@media (max-width: 575px) { .ae-actions { flex-wrap: wrap; } .ae-actions .btn { flex: 1 1 30%; white-space: nowrap; } }
