@@ -278,3 +278,4 @@ a.chip { text-decoration: none; }
 .dk-st { flex: 0 0 5.6rem; font-size: .8rem; font-weight: 600; padding-top: .1rem; color: var(--ok); } .dk-chk li.one .dk-st { color: #8A5A00; } .dk-chk li.ko .dk-st { color: var(--red-text); } :root[data-theme="dark"] .dk-chk li.one .dk-st { color: #F2C14E; }
 .dk-okbox { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem 0 .3rem; font-weight: 500; cursor: pointer; } .dk-okbox input { flex: none; margin-top: .15rem; }
 @media (max-width: 575.98px) { .dk-chk { margin-inline: .8rem; } .dk-chk li { flex-wrap: wrap; gap: .2rem .8rem; } .dk-chk li > div { flex: 1 0 100%; order: 3; } }
+.dk-edit { margin-top: .9rem; } .dk-edit > summary { cursor: pointer; font-weight: 500; font-size: .9rem; text-decoration: underline; width: max-content; } .dk-edit form { padding-top: .9rem; max-width: 720px; } .dk-kept { flex-wrap: wrap; } .dk-full { flex: 1 0 100%; } .dk-full .dk-edit { margin-top: 0; }

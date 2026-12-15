@@ -26,11 +26,12 @@
   @forelse ($topics as $t)
     <article class="panel dk">
       <div class="dk-top"><span class="dk-score" title="Intérêt pour vos lecteurs">{{ $t->score }}<small>/10</small></span>
-        <div><p class="meta mb-1">{{ $t->rubrique?->name ?? 'Rubrique à choisir' }} · <span class="{{ $t->mediaCount() > 1 ? 'dk-ok' : 'dk-one' }}">{{ $t->mediaCount() > 1 ? $t->mediaCount().' sources' : 'Une seule source, à confirmer' }}</span></p><h2>{{ $t->title }}</h2></div></div>
+        <div><p class="meta mb-1">{{ $t->rubrique?->name ?? 'Rubrique à choisir' }} · <span class="{{ $t->mediaCount() > 1 ? 'dk-ok' : 'dk-one' }}">{{ $t->mediaCount() > 1 ? $t->mediaCount().' sources' : 'Une seule source, à confirmer' }}</span></p><h2>{{ $t->title }}</h2>@if (\App\Support\Language::isEnglish($t->title))<p class="meta mb-0 mt-1">{{ $ready ? 'Titre d’origine en anglais : « Actualiser les sujets » le propose en français.' : 'Titre d’origine en anglais. L’IA le traduit dès que la clé API est enregistrée.' }}</p>@endif</div></div>
       @if ($t->angle)<p class="mb-2"><b>Angle :</b> {{ $t->angle }}</p>@endif
       @if ($t->why)<p class="muted mb-2">{{ $t->why }}</p>@endif
       <ul class="dk-src">@foreach ($t->sources as $s)<li><a href="{{ $s['url'] }}" target="_blank" rel="noopener noreferrer">{{ $s['name'] }}</a><span>{{ $s['title'] }}</span></li>@endforeach</ul>
       <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="d-flex gap-2 flex-wrap">@csrf @if ($ready)<button class="btn btn-red btn-sm" type="submit" formaction="{{ route('admin.desk.draft', $t) }}">Rédiger avec l’IA</button>@endif<button class="btn {{ $ready ? 'btn-ghost' : 'btn-ink' }} btn-sm" name="status" value="retenu" type="submit">Retenir</button><button class="btn btn-ghost btn-sm" name="status" value="écarté" type="submit">Écarter</button></form>
+      @include('admin.desk-edit', ['t' => $t])
     </article>
   @empty
     <div class="empty"><p>{{ $state ? 'Plus aucun sujet en attente aujourd’hui.' : 'Aucun sujet pour l’instant.' }} Cliquez sur « Actualiser les sujets » pour lancer la veille.</p></div>
@@ -43,12 +44,13 @@
     @php($st = match (true) { $t->inProgress() => ['sched', \App\Models\NewsTopic::STEPS[$t->draft_state].'…'], $t->draft_state === 'echec' => ['dk-ko', 'Échec'], $t->article?->isLive() => ['ok', 'Publié'], $t->article?->status === 'programmé' => ['ok', 'Programmé'], $t->needsReview() && $t->article => ['sched', 'À relire'], (bool) $t->article => ['draft', 'Brouillon'], default => ['draft', 'À écrire'] })
     <div class="tx-row dk-kept"><div><b>{{ $t->article?->title ?? $t->title }}</b><span class="meta d-block">{{ ($t->article?->rubrique ?? $t->rubrique)?->name ?? 'Sans rubrique' }}@if ($t->article) · {{ $t->article->isLive() ? 'en ligne depuis le' : 'créneau du' }} {{ $t->article->published_at?->format('d/m à H:i') }}@else · retenu le {{ $t->updated_at->format('d/m') }}@endif @if ($t->draft_state === 'echec')<span class="dk-err d-block">{{ $t->draft_error }}</span>@endif</span></div>
       <span class="status {{ $st[0] }}">{{ $st[1] }}</span>
-      @if ($t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.edit', $t->article_id) }}">{{ $t->needsReview() ? 'Relire' : 'Ouvrir' }}</a>@endif
+      @if ($t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.edit', $t->article_id) }}">{{ $t->needsReview() ? 'Relire et modifier' : 'Modifier' }}</a>@endif
       @if (! $t->inProgress() && (! $t->article || $t->draft_state === 'echec'))
         @if ($ready)<form method="POST" action="{{ route('admin.desk.draft', $t) }}" class="inline-form">@csrf<button class="mini-btn" type="submit">{{ $t->draft_state === 'echec' ? 'Réessayer' : 'Rédiger avec l’IA' }}</button></form>@endif
       @endif
       @if (! $t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.create', ['sujet' => $t->id]) }}">Écrire moi-même</a>
-      <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="inline-form">@csrf<button class="mini-btn" name="status" value="écarté" type="submit">Écarter</button></form>@endif</div>
+      <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="inline-form">@csrf<button class="mini-btn" name="status" value="écarté" type="submit">Écarter</button></form>
+      <div class="dk-full">@include('admin.desk-edit', ['t' => $t])</div>@endif</div>
   @empty<div class="empty"><p>Les sujets que vous choisissez arrivent ici : en rédaction, à relire, puis publiés.</p></div>
   @endforelse
   </div>

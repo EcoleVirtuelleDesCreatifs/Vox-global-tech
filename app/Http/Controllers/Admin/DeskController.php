@@ -9,6 +9,7 @@ use App\Models\Author;
 use App\Models\NewsItem;
 use App\Models\NewsSource;
 use App\Models\NewsTopic;
+use App\Models\Rubrique;
 use App\Services\Desk\Claude;
 use App\Services\Desk\FeedReader;
 use App\Services\Desk\NewsDesk;
@@ -36,7 +37,7 @@ class DeskController extends Controller
             'topics' => $desk->today(), 'theme' => NewsDesk::theme(),
             'kept' => NewsTopic::with(['rubrique', 'article'])->where('status', 'retenu')->orderByRaw('reviewed_at is not null')->latest('updated_at')->limit(60)->get(),
             'sources' => NewsSource::withCount(['items' => fn ($q) => $q->where('published_at', '>=', now()->subDay())])->orderBy('zone')->orderBy('name')->get(),
-            'read' => NewsItem::where('created_at', '>=', now()->subDay())->count(), 'cost' => AiUsage::monthCost(),
+            'read' => NewsItem::where('created_at', '>=', now()->subDay())->count(), 'cost' => AiUsage::monthCost(), 'rubriques' => Rubrique::orderBy('position')->get(['id', 'name']),
             'authors' => $tab === 'reglages' ? Author::orderBy('name')->get() : collect(), 'keyHint' => $tab === 'reglages' && ($k = Claude::key()) ? '…'.substr($k, -4) : null,
             'learnable' => NewsTopic::whereNotNull('final_text')->whereColumn('final_text', '!=', 'draft_text')->count(),
         ]);
@@ -94,6 +95,20 @@ class DeskController extends Controller
         }
 
         return back()->with('ok', ['retenu' => 'Sujet retenu.', 'écarté' => 'Sujet écarté.', 'proposé' => 'Sujet remis dans la liste du jour.'][$d['status']]);
+    }
+
+    /** La rédaction ajuste le titre, l'angle ou la rubrique avant l'écriture. */
+    public function updateTopic(Request $r, NewsTopic $topic)
+    {
+        abort_if($topic->inProgress() || $topic->article_id, 409);
+        $d = $r->validate(['title' => 'required|string|max:190', 'angle' => 'nullable|string|max:1000', 'rubrique_id' => 'nullable|exists:rubriques,id'], ['title.required' => 'Le titre est obligatoire.']);
+        // Les notes d'une première recherche ne servent plus si l'angle a changé
+        $topic->update($d + ['edited' => true, 'notes' => null]);
+        if ($r->input('then') === 'rediger') {
+            return $this->draft($topic, app(Claude::class));
+        }
+
+        return back()->with('ok', 'Sujet modifié.');
     }
 
     public function storeSource(Request $r, FeedReader $feeds)

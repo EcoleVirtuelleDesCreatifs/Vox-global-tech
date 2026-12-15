@@ -8,6 +8,7 @@ use App\Models\NewsItem;
 use App\Models\NewsTopic;
 use App\Models\Rubrique;
 use App\Services\Notifier;
+use App\Support\Language;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class NewsDesk
     public function propose(): Collection
     {
         // Les sujets déjà retenus ou écartés ne sont pas proposés une seconde fois
-        $seen = NewsTopic::where('day', '>=', today()->subDays(10))->whereIn('status', ['retenu', 'écarté'])->get()->flatMap(fn ($t) => array_column($t->sources, 'url'))->flip();
+        $seen = NewsTopic::where('day', '>=', today()->subDays(10))->where(fn ($q) => $q->whereIn('status', ['retenu', 'écarté'])->orWhere('edited', true))->get()->flatMap(fn ($t) => array_column($t->sources, 'url'))->flip();
         $items = NewsItem::with('source')->whereHas('source', fn ($q) => $q->where('active', true))
             ->where('published_at', '>=', now()->subHours(48))->latest('published_at')->limit(400)->get()
             ->reject(fn ($i) => $seen->has($i->url));
@@ -55,7 +56,7 @@ class NewsDesk
             }
         }
         DB::transaction(function () use ($topics) {
-            NewsTopic::whereDate('day', today())->where('status', 'proposé')->delete();
+            NewsTopic::whereDate('day', today())->where('status', 'proposé')->where('edited', false)->delete(); // les sujets modifiés à la main restent
             foreach ($topics as $t) {
                 NewsTopic::create($t + ['day' => today()->toDateString(), 'status' => 'proposé']);
             }
@@ -85,7 +86,7 @@ class NewsDesk
             ."- Regroupe sous un même sujet les titres qui parlent du même événement.\n"
             ."- Écarte la publicité, les promotions, les rumeurs, les doublons et les sujets déjà traités.\n"
             ."- Priorité à l’utilité pour un lecteur africain, puis à la nouveauté, puis à la solidité des sources. Au moins la moitié des sujets concernent l’Afrique si la matière le permet.\n"
-            .'- Écris en français clair et sobre : titres informatifs de moins de 90 caractères, sans formule accrocheuse.';
+            .'- Écris tout en français clair et sobre (titre, angle, intérêt), même quand la source est en anglais : titres informatifs de moins de 90 caractères, sans formule accrocheuse.';
         $prompt = 'Date : '.now()->locale('fr')->isoFormat('dddd D MMMM YYYY').".\n".(self::theme() ? 'Fil rouge du jour : '.self::theme()." (au moins un sujet dans cet esprit si possible).\n" : '')."\n"
             ."Rubriques :\n".$rubs->map(fn ($r) => "- {$r->slug} : {$r->name}. {$r->promise}")->implode("\n")
             ."\n\nDéjà traités ou écartés :\n".$recent->map(fn ($t) => '- '.$t)->implode("\n")
@@ -106,6 +107,9 @@ class NewsDesk
             // Les liens viennent toujours de la veille, jamais de la réponse de l'IA
             $found = collect($s['ids'] ?? [])->unique()->map(fn ($id) => $items->get((int) $id - 1))->filter();
             if ($found->isEmpty() || blank($s['titre'] ?? '')) {
+                continue;
+            }
+            if (Language::isEnglish($s['titre'].' '.($s['angle'] ?? ''))) {
                 continue;
             }
             $out[] = ['title' => Str::limit(trim($s['titre']), 190), 'angle' => Str::limit(trim($s['angle'] ?? ''), 600), 'why' => Str::limit(trim($s['interet'] ?? ''), 400),
@@ -136,7 +140,7 @@ class NewsDesk
         return collect($groups)->map(function ($g) {
             $first = $g['items']->first();
             $media = $g['items']->pluck('news_source_id')->unique()->count();
-            $score = 3 + min(4, ($media - 1) * 2) + ($first->source->zone === 'Afrique' ? 2 : 0) + ($first->published_at->gt(now()->subHours(24)) ? 1 : 0);
+            $score = 3 + min(4, ($media - 1) * 2) + ($first->source->zone === 'Afrique' ? 2 : 0) + ($first->published_at->gt(now()->subHours(24)) ? 1 : 0) + (Language::isEnglish($first->title) ? 0 : 2);
 
             return ['title' => Str::limit($first->title, 190), 'angle' => null, 'why' => Str::limit((string) $first->summary, 300) ?: null, 'rubrique_id' => null, 'score' => min(10, $score), 'sources' => $this->sources($g['items']), '_s' => $first->news_source_id];
         })->sortByDesc('score')->groupBy('_s')->flatMap(fn ($g) => $g->take(3))->sortByDesc('score')->take((int) setting('desk_count'))

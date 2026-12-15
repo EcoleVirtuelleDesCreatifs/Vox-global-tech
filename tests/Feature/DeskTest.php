@@ -226,4 +226,26 @@ class DeskTest extends TestCase
         $this->post('/admin/desk/style')->assertSessionHas('ok');
         $this->assertSame("- Titres courts\n- Pas de jargon", setting('desk_learned'));
     }
+
+    public function test_topics_are_editable_and_everything_stays_in_french(): void
+    {
+        $L = \App\Support\Language::class;
+        foreach (['11 African startups selected for Askya AI Growth Platform', 'Why African fund managers must prove they can return capital', 'NALA acquires FCA-authorised UK payment institution Mon Remit'] as $x) $this->assertTrue($L::isEnglish($x), $x);
+        foreach (Article::all() as $x) $this->assertFalse($L::isEnglish($x->title.' '.$x->chapo.' '.$x->bodyToText()), $x->title);
+        foreach (['NALA s’offre Mon Remit', 'Google Africa Applied AI Lab : dix startups choisies'] as $x) $this->assertFalse($L::isEnglish($x), $x);
+
+        $this->actingAs($this->admin());
+        $rub = Rubrique::where('slug', 'campus')->sole();
+        $t = NewsTopic::create(['day' => today(), 'title' => 'Why the market must change', 'sources' => [['name' => 'A', 'title' => 'T', 'url' => 'https://a.test/1']]]);
+        $this->get('/admin/desk')->assertOk()->assertSee('Modifier le sujet')->assertSee('Titre d’origine en anglais');
+        $this->get('/admin/articles/nouveau?sujet='.$t->id)->assertOk()->assertDontSee('>Why the market must change</textarea>', false);
+        $this->put('/admin/desk/sujets/'.$t->id, ['title' => 'Pourquoi le marché change', 'angle' => 'Parler des prix.', 'rubrique_id' => $rub->id])->assertSessionHas('ok');
+        $this->assertSame(['Pourquoi le marché change', 'Parler des prix.', $rub->id, true], [$t->fresh()->title, $t->fresh()->angle, $t->fresh()->rubrique_id, $t->fresh()->edited]);
+        NewsSource::query()->delete();
+        app(NewsDesk::class)->propose();
+        $this->assertNotNull($t->fresh()); // un sujet modifié survit à l'actualisation
+        $en = ['title' => 'The market is changing', 'chapo' => 'This is why it matters to the readers.', 'text' => str_repeat('The company said that it will launch in the new market. ', 5), 'type' => 'article', 'rubrique_id' => $rub->id, 'date' => today()->toDateString(), 'action' => 'publish'];
+        $this->post('/admin/articles', $en)->assertSessionHasErrors('text');
+        $this->post('/admin/articles', ['action' => 'save'] + $en)->assertSessionHasNoErrors();
+    }
 }

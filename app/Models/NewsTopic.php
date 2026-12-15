@@ -13,9 +13,9 @@ class NewsTopic extends Model
     /** Étapes de rédaction : recherche, écriture, contrôle des faits. */
     public const STEPS = ['recherche' => 'Recherche des sources', 'redaction' => 'Rédaction', 'controle' => 'Contrôle des faits'];
 
-    protected $fillable = ['day', 'title', 'angle', 'why', 'rubrique_id', 'score', 'sources', 'status', 'chosen_by', 'article_id',
+    protected $fillable = ['day', 'title', 'angle', 'why', 'rubrique_id', 'score', 'sources', 'edited', 'status', 'chosen_by', 'article_id',
         'draft_state', 'draft_tries', 'draft_error', 'notes', 'checks', 'draft_text', 'final_text', 'reviewed_by', 'reviewed_at'];
-    protected $casts = ['day' => 'date', 'sources' => 'array', 'score' => 'integer', 'notes' => 'array', 'checks' => 'array', 'reviewed_at' => 'datetime'];
+    protected $casts = ['day' => 'date', 'sources' => 'array', 'score' => 'integer', 'edited' => 'boolean', 'notes' => 'array', 'checks' => 'array', 'reviewed_at' => 'datetime'];
 
     public function rubrique(): BelongsTo { return $this->belongsTo(Rubrique::class); }
     public function article(): BelongsTo { return $this->belongsTo(Article::class); }

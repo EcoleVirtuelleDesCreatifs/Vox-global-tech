@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\IndexNow;
 use App\Services\MediaUploader;
 use App\Services\Notifier;
+use App\Support\Language;
 use App\Support\SiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -57,7 +58,8 @@ class ArticleController extends Controller
         $a->title = mb_substr((string) request('titre', ''), 0, 200) ?: null;
         // Sujet retenu au Desk VOX : titre de travail, rubrique et sources sont préremplis
         if (request('sujet') && auth()->user()->canDo('edit-others') && $t = NewsTopic::find((int) request('sujet'))) {
-            $a->title = $t->title;
+            $a->title = Language::isEnglish($t->title) ? null : $t->title; // le site est en français
+            $a->chapo = $t->edited ? $t->angle : null;
             $a->rubrique_id = $t->rubrique_id ?: $a->rubrique_id;
             $a->sources = array_map(fn ($s) => $s['name'].', « '.$s['title'].' », '.$s['url'], $t->sources);
 
@@ -146,6 +148,9 @@ class ArticleController extends Controller
         }
         $wasLive = $a->exists && $a->isLive();
         $topic = $a->exists ? $a->topic : null;
+        if ($publish && ! $wasLive && Language::isEnglish($data['title'].' '.$data['chapo'].' '.$data['text'])) {
+            throw ValidationException::withMessages(['text' => 'Cet article semble écrit en anglais. Le site paraît en français : traduisez-le avant de publier.']);
+        }
         if ($publish && $topic?->needsReview() && ! $r->boolean('desk_ok')) {
             throw ValidationException::withMessages(['desk_ok' => 'Ce brouillon vient du Desk VOX : cochez la case de relecture, en haut de la page, avant de publier.']);
         }

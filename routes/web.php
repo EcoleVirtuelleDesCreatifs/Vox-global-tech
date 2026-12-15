@@ -155,6 +155,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/', 'index')->name('desk');
             Route::post('/actualiser', 'refresh')->middleware('throttle:6,10')->name('desk.refresh');
             Route::post('/sujets/{topic}', 'status')->name('desk.status');
+            Route::put('/sujets/{topic}', 'updateTopic')->name('desk.update');
             Route::post('/sujets/{topic}/rediger', 'draft')->middleware('throttle:20,10')->name('desk.draft');
             Route::post('/sources', 'storeSource')->middleware('throttle:20,1')->name('desk.source.store');
             Route::post('/sources/{source}/etat', 'toggleSource')->name('desk.source.toggle');

@@ -11,6 +11,7 @@ use App\Models\Rubrique;
 use App\Models\Theme;
 use App\Models\User;
 use App\Services\Notifier;
+use App\Support\Language;
 use App\Support\Settings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -83,6 +84,7 @@ class Writer
         $words = (int) setting('desk_words');
 
         $system = 'Tu es journaliste tech pour '.setting('name').". Tu écris un article original en français à partir de notes vérifiées.\n\nRègles impératives :\n"
+            ."- Tout est en français : titre, chapeau, texte, référencement et mots-clés. Traduis les informations et les citations des sources étrangères ; précise « traduit de l’anglais » après une citation traduite. Garde seulement les noms propres et les termes techniques sans équivalent courant.\n"
             ."- N’utilise que les faits présents dans les notes. N’invente ni chiffre, ni nom, ni citation, ni témoignage, ni réaction. Ne prétends pas avoir interrogé quelqu’un ou assisté à un événement.\n"
             ."- Reformule tout avec tes propres mots et ta propre structure : aucune phrase reprise ou traduite mot à mot, sauf citation courte entre guillemets, attribuée à son auteur.\n"
             ."- Attribue les informations importantes à leur source dans le texte (« selon… »). Si un point n’est pas confirmé, écris-le clairement ou laisse-le de côté.\n"
@@ -112,7 +114,10 @@ class Writer
         if ($title === '' || mb_strlen($text) < 400) {
             throw new RuntimeException('Les sources trouvées ne suffisent pas pour écrire un article.');
         }
-        $rub = $rubs->first(fn ($r) => strcasecmp($r->slug, $d['rubrique'] ?? '') === 0) ?? $rubs->firstWhere('id', $t->rubrique_id) ?? $rubs->first();
+        if (Language::isEnglish($text) || Language::isEnglish($title.' '.($d['chapeau'] ?? ''))) {
+            throw new RuntimeException('Le brouillon n’était pas en français : relancez la rédaction.');
+        }
+        $rub = ($t->edited ? $rubs->firstWhere('id', $t->rubrique_id) : null) ?? $rubs->first(fn ($r) => strcasecmp($r->slug, $d['rubrique'] ?? '') === 0) ?? $rubs->firstWhere('id', $t->rubrique_id) ?? $rubs->first();
         $a = new Article([
             'title' => $title, 'chapo' => Str::limit(trim((string) $d['chapeau']), 590), 'body' => Article::textToBody($text), 'type' => 'article', 'nature' => 'Fait',
             'rubrique_id' => $rub->id, 'sub' => collect($rub->subs ?? [])->first(fn ($x) => strcasecmp($x, trim($d['sous_rubrique'] ?? '')) === 0),
