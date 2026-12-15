@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Article;
 use App\Models\Author;
 use App\Models\Media;
+use App\Models\NewsTopic;
 use App\Models\Rubrique;
 use App\Models\Theme;
 use App\Models\User;
@@ -53,6 +54,14 @@ class ArticleController extends Controller
         $a->author_id = auth()->user()->author_id ?? Author::value('id');
         $a->rubrique_id = Rubrique::orderBy('position')->value('id');
         $a->title = mb_substr((string) request('titre', ''), 0, 200) ?: null;
+        // Sujet retenu au Desk VOX : titre de travail, rubrique et sources sont préremplis
+        if (request('sujet') && auth()->user()->canDo('edit-others') && $t = NewsTopic::find((int) request('sujet'))) {
+            $a->title = $t->title;
+            $a->rubrique_id = $t->rubrique_id ?: $a->rubrique_id;
+            $a->sources = array_map(fn ($s) => $s['name'].', « '.$s['title'].' », '.$s['url'], $t->sources);
+
+            return $this->form($a, $t);
+        }
 
         return $this->form($a);
     }
@@ -64,10 +73,10 @@ class ArticleController extends Controller
         return $this->form($article);
     }
 
-    protected function form(Article $a)
+    protected function form(Article $a, ?NewsTopic $topic = null)
     {
         return view('admin.articles.form', [
-            'a' => $a, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
+            'a' => $a, 'topic' => $topic, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
             'authors' => Author::orderBy('name')->get(), 'media' => Media::where('type', 'Image')->whereNotNull('path')->latest()->limit(60)->get(),
             'comments' => $a->exists ? $a->comments()->count() : 0,
         ]);
@@ -169,6 +178,9 @@ class ArticleController extends Controller
             $a->status = 'brouillon';
         }
         $a->save();
+        if ($a->wasRecentlyCreated && $r->filled('sujet') && $user->canDo('edit-others')) {
+            NewsTopic::whereKey((int) $r->input('sujet'))->update(['article_id' => $a->id, 'status' => 'retenu']);
+        }
         SiteCache::flush();
 
         $verb = $a->wasRecentlyCreated ? 'a créé' : 'a modifié';

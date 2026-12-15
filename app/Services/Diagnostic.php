@@ -104,6 +104,12 @@ class Diagnostic
         $out[] = $this->c($failed === 0 ? 'ok' : 'warn', 'Tâches en échec', $failed ? $failed.' échec(s) : php artisan queue:retry all' : 'Aucune.');
         $hb = Cache::get('vox.scheduler.heartbeat');
         $out[] = $this->c($hb && now()->diffInMinutes($hb, true) < 10 ? 'ok' : 'warn', 'Tâche planifiée (cron)', $hb ? 'Dernier passage : '.\Illuminate\Support\Carbon::parse($hb)->diffForHumans() : 'Jamais vue : ajoutez « * * * * * php '.base_path('artisan').' schedule:run » au cron.');
+        if (Schema::hasTable('news_sources') && setting('desk_on')) {
+            $bad = \App\Models\NewsSource::where('active', true)->whereNotNull('error')->pluck('name');
+            $out[] = $this->c($bad->isEmpty() ? 'ok' : 'warn', 'Desk VOX · sources', $bad->isEmpty() ? 'Toutes les sources lues sont lisibles.' : 'À corriger : '.$bad->implode(', ').'.');
+            $key = filled(config('services.claude.key'));
+            $out[] = $this->c($key ? 'ok' : 'warn', 'Desk VOX · IA', $key ? 'Clé API enregistrée.' : 'Clé ANTHROPIC_API_KEY absente du fichier .env : les sujets sont classés sans IA.');
+        }
 
         return $out;
     }

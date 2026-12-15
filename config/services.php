@@ -28,6 +28,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Desk VOX : la clé se place uniquement dans le fichier .env du serveur
+    'claude' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
+        'version' => '2026-10-21',
+        'prices' => [ // dollars par million de tokens : [lus, écrits]
+            'claude-sonnet-5-5' => [2, 10], 'claude-opus-5-5' => [4, 20], 'claude-haiku-5-5' => [0.5, 2.5],
+        ],
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

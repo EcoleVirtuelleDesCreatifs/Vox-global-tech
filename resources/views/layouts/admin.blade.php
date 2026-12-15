@@ -23,6 +23,7 @@
       <a href="{{ route('admin.dashboard') }}" class="{{ $is('admin.dashboard') }}">{!! svg_icon('dash') !!}Tableau de bord</a>
       @can('stats')<a href="{{ route('admin.stats') }}" class="{{ $is('admin.stats') }}">{!! svg_icon('chart') !!}Statistiques</a>@endcan
       <span class="nav-grp">Contenus</span>
+      @can('edit-others')<a href="{{ route('admin.desk') }}" class="{{ $is('admin.desk*') }}">{!! svg_icon('ai') !!}Desk VOX</a>@endcan
       <a href="{{ route('admin.articles') }}" class="{{ $is('admin.articles*') }}">{!! svg_icon('doc') !!}Articles</a>
       <a href="{{ route('admin.calendar') }}" class="{{ $is('admin.calendar') }}">{!! svg_icon('cal') !!}Calendrier éditorial</a>
       @can('moderate')<a href="{{ route('admin.comments') }}" class="{{ $is('admin.comments*') }}">{!! svg_icon('chat') !!}Commentaires @if ($pendingComments)<span class="badge-n">{{ $pendingComments }}</span>@endif</a>@endcan

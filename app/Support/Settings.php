@@ -38,6 +38,10 @@ class Settings
         'notify_comments' => true,
         'notify_forms' => true,
         'weekly_report' => true,
+        'desk_on' => true,           // Desk VOX : veille et sujets du matin
+        'desk_mail' => true,
+        'desk_count' => 8,           // sujets proposés par jour
+        'desk_budget' => 30,         // plafond mensuel de dépense IA, en dollars
     ];
 
     protected ?array $cache = null;

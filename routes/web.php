@@ -151,6 +151,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('/opportunites/{opportunity}', 'destroyOpportunity')->name('opps.destroy');
         });
 
+        Route::middleware('can:edit-others')->controller(Admin\DeskController::class)->prefix('desk')->group(function () {
+            Route::get('/', 'index')->name('desk');
+            Route::post('/actualiser', 'refresh')->middleware('throttle:6,10')->name('desk.refresh');
+            Route::post('/sujets/{topic}', 'status')->name('desk.status');
+            Route::post('/sources', 'storeSource')->middleware('throttle:20,1')->name('desk.source.store');
+            Route::post('/sources/{source}/etat', 'toggleSource')->name('desk.source.toggle');
+            Route::delete('/sources/{source}', 'destroySource')->name('desk.source.destroy');
+            Route::put('/reglages', 'settings')->middleware('can:settings')->name('desk.settings');
+        });
+
         Route::middleware('can:library')->controller(Admin\LibraryController::class)->group(function () {
             Route::get('/bibliotheque', 'index')->name('library');
             Route::post('/bibliotheque', 'store')->name('library.store');

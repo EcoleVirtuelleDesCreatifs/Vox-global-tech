@@ -11,6 +11,7 @@
 @endphp
 <form class="ae" method="POST" action="{{ $a->exists ? route('admin.articles.update', $a->id) : route('admin.articles.store') }}" enctype="multipart/form-data" novalidate data-editor data-siteurl="{{ url('/article') }}">
   @csrf @if ($a->exists) @method('PUT') @endif
+  @if ($topic)<input type="hidden" name="sujet" value="{{ $topic->id }}">@endif
   <div class="ae-head">
     <div class="ae-bar">
       <a href="{{ route('admin.articles') }}" class="ae-back" aria-label="Tous les articles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Articles</span></a>

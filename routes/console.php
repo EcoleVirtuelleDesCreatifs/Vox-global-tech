@@ -142,6 +142,9 @@ Artisan::command('vox:prune', function () {
     $ns = Subscriber::whereNull('confirmed_at')->where('created_at', '<', now()->subDays(30))->delete();
     // Messages et propositions : trois ans maximum (politique de confidentialité)
     $ld = Lead::where('created_at', '<', now()->subYears(3))->delete() + Submission::where('created_at', '<', now()->subYears(3))->delete();
+    \App\Models\NewsItem::where('created_at', '<', now()->subDays(30))->delete();
+    \App\Models\NewsTopic::where('status', '!=', 'retenu')->where('day', '<', today()->subDays(30))->delete();
+    \App\Models\AiUsage::where('created_at', '<', now()->subMonths(13))->delete();
     $this->info("Purge : $pv pages vues, $bv passages de robots, $sl recherches, $ns inscriptions jamais confirmées, $ld messages ou propositions de plus de trois ans.");
 })->purpose('Purge RGPD : statistiques anciennes et inscriptions non confirmées');
 
@@ -159,6 +162,33 @@ Artisan::command('vox:diagnostic', function (Diagnostic $d) {
     $this->info('Score global : '.$d->score($groups).' / 100');
 })->purpose('Diagnostic technique, SEO et GEO du site en ligne de commande');
 
+Artisan::command('vox:veille', function (\App\Services\Desk\FeedReader $feeds) {
+    if (! setting('desk_on')) {
+        return $this->info('Desk VOX désactivé dans ses réglages.');
+    }
+    $n = $feeds->collect();
+    foreach (\App\Models\NewsSource::where('active', true)->orderBy('name')->get() as $s) {
+        $this->line(($s->error ? '<fg=red>✘</> ' : '<fg=green>✔</> ').$s->name.($s->error ? ' : '.$s->error : ''));
+    }
+    $this->info($n.' nouveau(x) titre(s).');
+})->purpose('Desk VOX : lit les sources suivies');
+
+Artisan::command('vox:sujets {--mail : Envoyer aussi l’e-mail du matin}', function (\App\Services\Desk\FeedReader $feeds, \App\Services\Desk\NewsDesk $desk) {
+    $lock = Cache::lock('vox.desk', 300);
+    if (! $lock->get()) {
+        return $this->info('Une préparation est déjà en cours.');
+    }
+    try {
+        $feeds->collect();
+        $topics = $desk->propose();
+        $sent = $this->option('mail') && $desk->mail($topics);
+    } finally {
+        Cache::forget('vox.desk.run');
+        $lock->release();
+    }
+    $this->info($topics->count().' sujet(s) proposé(s)'.($sent ? ', e-mail envoyé.' : '.'));
+})->purpose('Desk VOX : prépare les sujets du jour');
+
 /*
 |--------------------------------------------------------------------------
 | Planification
@@ -170,6 +200,10 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->every
 Schedule::command('vox:publish-scheduled')->everyMinute()->withoutOverlapping();
 Schedule::command('vox:campaigns')->dailyAt('07:30');
 Schedule::command('vox:weekly-report')->weeklyOn(1, '08:00');
+// Desk VOX : lecture des sources chaque heure, sujets à 7 h, et préparation demandée depuis l'admin
+Schedule::command('vox:veille')->hourlyAt(12)->when(fn () => setting('desk_on') && now()->hour !== 7)->withoutOverlapping(30)->runInBackground();
+Schedule::command('vox:sujets --mail')->dailyAt('07:00')->when(fn () => (bool) setting('desk_on'))->runInBackground();
+Schedule::command('vox:sujets')->everyMinute()->when(fn () => Cache::has('vox.desk.run'))->name('vox-desk-demande')->withoutOverlapping(10)->runInBackground();
 Schedule::command('vox:prune')->dailyAt('03:15');
 Schedule::command('queue:prune-failed --hours=168')->daily();
 Schedule::command('auth:clear-resets invitations')->everyFifteenMinutes();
