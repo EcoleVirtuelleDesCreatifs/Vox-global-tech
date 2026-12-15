@@ -230,4 +230,16 @@ class AuditCorrectionsTest extends TestCase
         $this->assertSame(1, $n['direct']);
         foreach ([7, 30, 90, 365] as $p) $this->actingAs($this->admin())->get(route('admin.stats', ['periode' => $p]))->assertOk()->assertSee('Moteurs de recherche');
     }
+
+    public function test_reading_an_article_does_not_change_its_update_date(): void
+    {
+        $a = Article::published()->latestFirst()->firstOrFail();
+        \Illuminate\Support\Facades\DB::table('articles')->where('id', $a->id)->update(['updated_at' => '2026-01-02 03:04:05', 'views' => 0]);
+        $html = $this->withHeader('User-Agent', 'Mozilla/5.0 Chrome/140 Safari')->get($a->url())->assertOk()->getContent();
+        $this->assertSame(1, $a->fresh()->views);
+        $this->assertSame('2026-01-02 03:04:05', $a->fresh()->updated_at->format('Y-m-d H:i:s'));
+        $this->assertStringContainsString('Écrire un commentaire', $html);
+        $side = substr($html, strpos($html, 'Les plus lus'), 2500);
+        $this->assertStringNotContainsString('href="'.$a->url().'"', strstr($side, '</ol>', true));
+    }
 }

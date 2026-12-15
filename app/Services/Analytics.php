@@ -135,7 +135,7 @@ class Analytics
             'created_at' => now(),
         ]);
         if ($article && Cache::add('vox.read.'.$article->id.'.'.$visitor, 1, now()->endOfDay())) {
-            Article::whereKey($article->id)->increment('views');
+            Article::whereKey($article->id)->toBase()->increment('views'); // sans toucher à la date de mise à jour
         }
 
         return $pv->id;

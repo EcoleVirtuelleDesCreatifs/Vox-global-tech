@@ -1,9 +1,9 @@
-@php($mostRead = \Illuminate\Support\Facades\Cache::remember('vox.mostread', 600, fn () => \App\Models\Article::published()->orderByDesc('views')->limit(5)->get(['id', 'slug', 'title'])))
+@php($mostRead = \Illuminate\Support\Facades\Cache::remember('vox.mostread', 600, fn () => \App\Models\Article::published()->orderByDesc('views')->limit(6)->get(['id', 'slug', 'title'])))
 <aside class="sidebar">
   <section class="side-box">
     <h2 class="side-title">Les plus lus</h2>
     <ol class="most">
-      @foreach ($mostRead as $i => $a)
+      @foreach ($mostRead->where('id', '!=', $current ?? 0)->take(5)->values() as $i => $a)
         <li><span class="rank">{{ $i + 1 }}</span><a href="{{ $a->url() }}">{{ $a->title }}</a></li>
       @endforeach
     </ol>

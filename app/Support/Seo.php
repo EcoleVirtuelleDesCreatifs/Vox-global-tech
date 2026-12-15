@@ -31,7 +31,8 @@ class Seo
     public function title(string $title, bool $suffix = true): static
     {
         $brand = ' | '.setting('name');
-        $this->title = $suffix ? Str::limit($title, max(1, 64 - mb_strlen($brand)), '…', preserveWords: true).$brand : $title;
+        // Titre long : il reste entier et perd la marque (Google affiche déjà le nom du site à part)
+        $this->title = $suffix && mb_strlen($title.$brand) <= 65 ? $title.$brand : ($suffix ? Str::limit($title, 90, '…', preserveWords: true) : $title);
 
         return $this;
     }

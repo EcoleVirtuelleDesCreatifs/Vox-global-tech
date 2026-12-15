@@ -16,14 +16,6 @@
         <div class="meta">Publié le <time datetime="{{ $article->published_at?->toAtomString() }}">{{ fr_date($article->published_at) }}</time>@if ($article->updated_at && $article->published_at && $article->updated_at->gt($article->published_at->copy()->addDay())) · Mis à jour le <time datetime="{{ $article->updated_at->toAtomString() }}">{{ fr_date($article->updated_at) }}</time>@endif · {{ $article->read_time }} min de lecture</div></div>
       <button class="ap-share" type="button" data-share data-title="{{ $article->title }}" data-url="{{ $article->url() }}">{!! svg_icon('link') !!}<span>Partager</span></button>
     </div>
-    <div class="share-row" aria-label="Partager sur les réseaux">
-      @php($u = urlencode($article->url()))
-      <a href="https://www.facebook.com/sharer/sharer.php?u={{ $u }}" target="_blank" rel="noopener">Facebook</a>
-      <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ $u }}" target="_blank" rel="noopener">LinkedIn</a>
-      <a href="https://wa.me/?text={{ urlencode($article->title.' '.$article->url()) }}" target="_blank" rel="noopener">WhatsApp</a>
-      <a href="https://x.com/intent/post?url={{ $u }}&text={{ urlencode($article->title) }}" target="_blank" rel="noopener">X</a>
-      <a href="mailto:?subject={{ rawurlencode($article->title) }}&body={{ rawurlencode($article->url()) }}">E-mail</a>
-    </div>
     @if ($article->status === 'brouillon')<p class="draft-note">Brouillon : cet article n’est pas visible par les lecteurs.</p>@endif
   </header>
   <figure class="wrap">@include('partials.visual', ['a' => $article, 'size' => 'hero'])
@@ -61,6 +53,13 @@
         @endforeach
       </div>
       @if ($article->sources)<section class="sources"><h2>Sources</h2><ul>@foreach ($article->sources as $s)<li>@if (preg_match('~^(.*?)\s*[—–]\s*(https://[^\s]+)$~u', $s, $source))<a href="{{ $source[2] }}" target="_blank" rel="noopener noreferrer">{{ $source[1] }}</a>@else{{ $s }}@endif</li>@endforeach</ul></section>@endif
+      @php($u = urlencode($article->url()))
+      <nav class="share-end" aria-label="Partager cet article"><strong>Partager</strong>
+        <a href="https://wa.me/?text={{ urlencode($article->title.' '.$article->url()) }}" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u={{ $u }}" target="_blank" rel="noopener">Facebook</a>
+        <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ $u }}" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://x.com/intent/post?url={{ $u }}&text={{ urlencode($article->title) }}" target="_blank" rel="noopener">X</a>
+        <a href="mailto:?subject={{ rawurlencode($article->title) }}&body={{ rawurlencode($article->url()) }}">E-mail</a></nav>
       @if ($article->tags)<div class="tags-row">@foreach ($article->tags as $t)<a href="{{ route('recherche', ['q' => $t]) }}" class="tag-pill" rel="tag">#{{ $t }}</a>@endforeach</div>@endif
       <p class="report">Vous avez repéré une erreur ? <a href="{{ route('contact', ['objet' => 'Correction : '.$article->title]) }}">Signalez-la à la rédaction</a>. Les erreurs significatives sont corrigées de manière transparente.</p>
       @if ($article->author)
@@ -81,12 +80,13 @@
               <li class="reply"><span class="av sm" aria-hidden="true">{{ initials($r->name) }}</span><div><strong>{{ $r->name }}</strong> <span class="meta">· {{ fr_date($r->created_at) }}</span><p class="mb-0">{{ $r->text }}</p></div></li>
             @endforeach
           @empty
-            <li class="muted">Soyez le premier à réagir.</li>
+            <li class="muted">Aucun commentaire pour l’instant.</li>
           @endforelse
         </ul>
         @if (session('comment_sent'))
           <p class="ok-t" role="status">{{ session('comment_sent') === 'published' ? 'Merci ! Votre commentaire est publié.' : 'Merci ! Votre commentaire apparaîtra après relecture par la rédaction.' }} <a class="link-like" href="#cm-form">Écrire un autre commentaire</a></p>
         @endif
+        <details class="com-open" @if ($errors->comment->any() || session('comment_sent')) open @endif><summary class="btn btn-ghost">Écrire un commentaire</summary>
         <form class="com-form" id="cm-form" method="POST" action="{{ route('comment.store', $article) }}" novalidate>
           @csrf @include('partials.hp')
           @php($e = $errors->comment)
@@ -95,18 +95,18 @@
           <label class="form-label mt-2" for="cm-t">Votre commentaire</label><textarea id="cm-t" name="text" rows="3" class="form-control {{ $e->has('text') ? 'is-bad' : '' }}" required maxlength="2000">{{ old('text') }}</textarea>@if ($e->has('text'))<div class="field-err">{{ $e->first('text') }}</div>@endif
           <button class="btn btn-ink mt-3" type="submit">Publier le commentaire</button>
           <p class="note mt-2 mb-0">Les commentaires sont relus avant publication. Votre e-mail sert uniquement à vous prévenir d’une réponse.</p>
-        </form>
+        </form></details>
       </section>
       @endif
     </div>
-    @include('partials.sidebar')
+    @include('partials.sidebar', ['current' => $article->id])
   </div>
   @if ($next)
   <a class="next-read" href="{{ $next->url() }}"><span class="wrap nr-in"><span class="nr-lbl">À lire ensuite · {{ $next->rubrique?->name }}</span><span class="nr-t">{{ $next->title }}</span>{!! svg_icon('arrow') !!}</span></a>
   @endif
   @if ($related->count())
   <section class="wrap block">
-    <header class="bh small"><div><h2>Dans la même veine</h2></div></header>
+    <header class="bh small"><div><h2>Sur le même sujet</h2></div></header>
     <div class="grid-3">@foreach ($related as $a)@include('partials.card', ['a' => $a])@endforeach</div>
   </section>
   @endif

@@ -33,12 +33,14 @@ class ArticleController extends Controller
             ? $article->comments()->approved()->whereNull('parent_id')->with(['replies' => fn ($q) => $q->approved()->oldest()])->oldest()->get()
             : collect();
 
-        $related = Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('id', '!=', $article->id)
-            ->where(fn ($q) => $q->where('rubrique_id', $article->rubrique_id)->orWhere('theme_id', $article->theme_id))
+        $others = fn () => Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('id', '!=', $article->id);
+        $next = $others()->where('rubrique_id', $article->rubrique_id)->where('published_at', '<=', $article->published_at ?? now())->latestFirst()->first()
+            ?? $others()->latestFirst()->first();
+        // Même thématique et même rubrique d'abord, puis l'une ou l'autre
+        $related = $others()->when($next, fn ($q) => $q->where('id', '!=', $next->id))
+            ->where(fn ($q) => $q->where('rubrique_id', $article->rubrique_id)->when($article->theme_id, fn ($w, $t) => $w->orWhere('theme_id', $t)))
+            ->orderByRaw('(CASE WHEN theme_id = ? THEN 2 ELSE 0 END) + (CASE WHEN rubrique_id = ? THEN 1 ELSE 0 END) DESC', [$article->theme_id, $article->rubrique_id])
             ->latestFirst()->limit(3)->get();
-        $next = Article::published()->with('rubrique')->where('id', '!=', $article->id)
-            ->where('published_at', '<', $article->published_at ?? now())->latestFirst()->first()
-            ?? Article::published()->with('rubrique')->where('id', '!=', $article->id)->latestFirst()->first();
 
         return view('site.article', compact('article', 'comments', 'related', 'next', 'preview'));
     }

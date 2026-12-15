@@ -33,11 +33,13 @@ class SiteAuditTest extends TestCase
         $this->assertSame('Organization', app(Seo::class)->person($author)['@type']);
     }
 
-    public function test_seo_title_budget_includes_the_media_name(): void
+    public function test_long_titles_stay_readable_and_short_ones_carry_the_media_name(): void
     {
         $seo = app(Seo::class)->title(str_repeat('Innovation africaine ', 8));
-        $this->assertLessThanOrEqual(65, mb_strlen($seo->finalTitle()));
-        $this->assertStringEndsWith(' | '.setting('name'), $seo->finalTitle());
+        $this->assertLessThanOrEqual(91, mb_strlen($seo->finalTitle()));
+        $this->assertSame('Titre court | '.setting('name'), app(Seo::class)->title('Titre court')->finalTitle());
+        $long = 'À Oran, 29 pays africains fixent un calendrier pour transformer la formation';
+        $this->assertSame($long, app(Seo::class)->title($long)->finalTitle());
     }
 
     public function test_public_article_does_not_load_each_cover_separately(): void
