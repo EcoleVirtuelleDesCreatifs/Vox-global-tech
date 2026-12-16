@@ -302,3 +302,11 @@ a.chip { text-decoration: none; }
 .art-geo .geo-c { font-size: clamp(.8rem, 11cqi, 3.4rem); font-weight: 300; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .art-geo .geo-t { margin-top: .4rem; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #55565a; }
 @container (max-width: 190px) { .art-geo .geo-t { display: none; } .art-geo .geo-c { font-weight: 500; letter-spacing: 0; } }
+/* Photo d'article affichée en entier ; les bords libres reprennent la photo, floutée */
+.ap .art-visual.hero.has-img { height: auto; aspect-ratio: var(--r); max-height: min(74vh, 660px); width: 100%; }
+.ap .art-visual.hero.has-img img { position: relative; object-fit: contain; }
+.ap .art-visual.hero.has-img .hero-bg { position: absolute; inset: 0; object-fit: cover; filter: blur(28px) brightness(.8); transform: scale(1.15); }
+/* Vignettes : en cas de recadrage, on garde le haut de la photo (visages) */
+.art-visual.has-img img, .hs-photo, .dsx-img img, .art-thumb img { object-position: 50% 22%; }
+.ae-cover.has .cover-prev { background-size: contain; }
+.hs-photo { object-position: 50% 8%; }

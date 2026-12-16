@@ -22,7 +22,7 @@ class OgImage
 
     protected static function version(Article $a): string
     {
-        return substr(md5($a->cover?->path.'|'.$a->title.'|'.$a->rubrique?->name), 0, 8);
+        return substr(md5('v2|'.$a->cover?->path.'|'.$a->title.'|'.$a->rubrique?->name), 0, 8);
     }
 
     public function forShare(Article $a): string
@@ -54,7 +54,7 @@ class OgImage
             [$cw, $ch] = [(int) min($w, round(self::W / $scale)), (int) min($h, round(self::H / $scale))];
             $im = imagecreatetruecolor(self::W, self::H);
             imagefill($im, 0, 0, imagecolorallocate($im, 246, 245, 242)); // fond des images transparentes
-            imagecopyresampled($im, $src, 0, 0, intdiv($w - $cw, 2), (int) (($h - $ch) * .4), self::W, self::H, $cw, $ch);
+            imagecopyresampled($im, $src, 0, 0, intdiv($w - $cw, 2), (int) (($h - $ch) * .1), self::W, self::H, $cw, $ch);
             imagedestroy($src);
 
             return $this->jpeg($im);
