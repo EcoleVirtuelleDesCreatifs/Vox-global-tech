@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\IndexNow;
 use App\Services\MediaUploader;
 use App\Services\Notifier;
+use App\Services\SocialCard;
 use App\Support\Language;
 use App\Support\SiteCache;
 use Illuminate\Http\Request;
@@ -75,6 +76,17 @@ class ArticleController extends Controller
         $this->authorizeEdit($article);
 
         return $this->form($article);
+    }
+
+    /** Visuel réseaux sociaux de l'article, au gabarit de sa rubrique (?dl=1 pour le télécharger). */
+    public function social(Request $r, Article $article, string $format, SocialCard $cards)
+    {
+        $file = $cards->forArticle($article, $format);
+        $name = Str::limit($article->slug ?: 'article-'.$article->id, 60, '').'-'.$format.'.jpg';
+
+        return $r->boolean('dl')
+            ? response()->download($file, $name, ['Content-Type' => 'image/jpeg'])
+            : response()->file($file, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=60']);
     }
 
     protected function form(Article $a, ?NewsTopic $topic = null)

@@ -120,6 +120,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/articles', [Admin\ArticleController::class, 'store'])->middleware('can:draft')->name('articles.store');
         Route::post('/articles/apercu', [Admin\ArticleController::class, 'preview'])->middleware(['can:draft', 'throttle:120,1'])->name('articles.preview');
         Route::get('/articles/{article:id}', [Admin\ArticleController::class, 'edit'])->name('articles.edit');
+        Route::get('/articles/{article:id}/visuel/{format}.jpg', [Admin\ArticleController::class, 'social'])->whereIn('format', array_keys(\App\Services\SocialCard::FORMATS))->name('articles.social');
         Route::put('/articles/{article:id}', [Admin\ArticleController::class, 'update'])->name('articles.update');
         Route::delete('/articles/{article:id}', [Admin\ArticleController::class, 'destroy'])->name('articles.destroy');
         Route::post('/articles/{article:id}/statut', [Admin\ArticleController::class, 'toggle'])->middleware('can:publish')->name('articles.toggle');
