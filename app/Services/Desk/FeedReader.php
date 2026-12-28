@@ -20,8 +20,8 @@ class FeedReader
     /** Lit toutes les sources actives. @return int nombre de nouveaux titres */
     public function collect(): int
     {
-        $sources = NewsSource::where('active', true)->get();
-        $new = 0;
+        $sources = NewsSource::where('active', true)->where('url', '!=', HotNews::INDEX)->get();
+        $new = app(HotNews::class)->collect();
         foreach ($sources->chunk(5) as $group) {
             $group = $group->filter(fn ($s) => $this->isPublic($s->url) ?: tap(false, fn () => $this->fail($s, 'Adresse non autorisée.')));
             $answers = Http::pool(fn ($pool) => $group->map(fn ($s) => $this->prepare($pool->as((string) $s->id))->get($s->url))->all());

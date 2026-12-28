@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\Desk\HotNews;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /** Sujet proposé à la rédaction par le Desk VOX, puis brouillon préparé par l'IA. */
 class NewsTopic extends Model
@@ -23,6 +25,19 @@ class NewsTopic extends Model
 
     /** Nombre de médias distincts qui parlent du sujet. */
     public function mediaCount(): int { return count(array_unique(array_column($this->sources ?? [], 'name'))); }
+
+    /** Dernière parution repérée parmi les sources. */
+    public function latestAt(): ?Carbon
+    {
+        $at = collect($this->sources)->pluck('at')->filter()->max();
+
+        return $at ? Carbon::parse($at) : null;
+    }
+
+    /** Chaleur actuelle : elle baisse d'elle-même avec les heures. */
+    public function heat(): int { return $this->latestAt() ? HotNews::heat($this->latestAt(), collect($this->sources)->map(fn ($s) => HotNews::host($s['url']))->unique()->count()) : 1; }
+
+    public function isHot(): bool { return $this->heat() >= HotNews::HOT; }
 
     public function inProgress(): bool { return isset(self::STEPS[$this->draft_state]); }
 

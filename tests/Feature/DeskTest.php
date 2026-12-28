@@ -444,4 +444,55 @@ class DeskTest extends TestCase
         $this->assertSame(['recherche', 0], [$t->fresh()->draft_state, (int) $t->fresh()->draft_tries]);
         $lock->release();
     }
+
+    public function test_hot_news_is_searched_beyond_the_followed_sources(): void
+    {
+        $this->travelTo(now()->setTime(12, 30));
+        NewsSource::query()->where('url', '!=', \App\Services\Desk\HotNews::INDEX)->delete();
+        $src = NewsSource::sole();
+        $a = fn ($u, $t, $h, $c = 'France') => ['url' => $u, 'title' => $t, 'seendate' => now()->subHours($h)->utc()->format('Ymd\THis\Z'), 'sourcecountry' => $c];
+        Http::fake([\App\Services\Desk\HotNews::INDEX.'*' => Http::sequence()
+            ->push('Please limit requests', 429)
+            ->push(['articles' => [
+                $a('https://www.un.test/1', 'Sénégal : Wave annonce une levée de fonds pour sa fintech - Un Journal', 2),
+                $a('https://deux.test/1', 'La fintech Wave annonce une levée de fonds record au Sénégal', 3),
+                $a('https://trois.test/1', 'Florida restricts state investments in Belgium , Ireland', 1, 'United States'),
+                $a('ftp://quatre.test/1', 'Une startup au Mali', 1), $a('https://cinq.test/1', 'Une startup au Mali lève des fonds', 1),
+                ['url' => 'https://six.test', 'title' => 'Startup au Togo', 'seendate' => 'hier'],
+            ]])
+            ->push('Erreur de requête', 200)]);
+        config(['services.claude.key' => null]);
+        $this->assertSame(3, app(FeedReader::class)->collect());
+        $this->assertNull($src->fresh()->error);
+        $this->assertSame('Sénégal : Wave annonce une levée de fonds pour sa fintech', NewsItem::where('url', 'https://www.un.test/1')->value('title'));
+        $t = app(NewsDesk::class)->propose();
+        $wave = $t->first();
+        $this->assertStringContainsString('Wave', $wave->title); // deux médias : plus chaud qu'un titre isolé, même plus récent
+        $this->assertSame(['un.test', 'deux.test'], array_column($wave->sources, 'name'));
+        $this->assertTrue($wave->isHot());
+        $this->assertFalse($t->last()->isHot());
+        $this->actingAs($this->admin())->get('/admin/desk')->assertOk()->assertSee('À chaud')->assertSee('Repéré il y a 2 heures');
+        $this->travel(20)->hours();
+        $this->assertFalse($wave->fresh()->isHot());
+
+    }
+
+    public function test_old_news_only_fills_quiet_days(): void
+    {
+        config(['services.claude.key' => 'k']);
+        $this->setSetting(['desk_provider' => 'claude', 'desk_count' => 3]);
+        $sent = '';
+        Http::fake(function ($r) use (&$sent) { $sent = $r->body(); return Http::response(['stop_reason' => 'end_turn', 'usage' => [], 'content' => [['type' => 'text', 'text' => '{"sujets":[]}']]]); });
+        $src = NewsSource::create(['name' => 'S', 'url' => 'https://s.test/feed', 'zone' => 'Innovation']);
+        $add = fn ($n, $h, $w) => collect(range(1, $n))->each(fn ($i) => NewsItem::create(['news_source_id' => $src->id, 'title' => "$w$i unique$i$w autre$i$w", 'url' => "https://$w$i.test/x", 'url_hash' => sha1($w.$i), 'published_at' => now()->subHours($h)]));
+        $add(5, 30, 'hier');
+        $add(10, 2, 'frais');
+        app(NewsDesk::class)->propose();
+        $this->assertStringContainsString('hier1', $sent);
+        $this->assertLessThan(strpos($sent, 'hier1'), strpos($sent, 'frais1'));
+        $add(40, 3, 'jour');
+        app(NewsDesk::class)->propose();
+        $this->assertStringNotContainsString('hier1', $sent);
+        $this->assertStringContainsString('chaude avant tout', json_decode($sent, true)['system']);
+    }
 }
