@@ -80,7 +80,7 @@ class ArticleController extends Controller
     protected function form(Article $a, ?NewsTopic $topic = null)
     {
         return view('admin.articles.form', [
-            'a' => $a, 'topic' => $topic, 'desk' => $a->exists && $a->topic?->draft_state === 'pret' ? $a->topic : null, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
+            'a' => $a, 'topic' => $topic, 'desk' => $a->exists && $a->topic?->written() ? $a->topic : null, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
             'authors' => Author::orderBy('name')->get(), 'media' => Media::where('type', 'Image')->whereNotNull('path')->latest()->limit(60)->get(),
             'comments' => $a->exists ? $a->comments()->count() : 0,
         ]);
@@ -154,6 +154,9 @@ class ArticleController extends Controller
         $topic = $a->exists ? $a->topic : null;
         if ($publish && ! $wasLive && Language::isEnglish($data['title'].' '.$data['chapo'].' '.$data['text'])) {
             throw ValidationException::withMessages(['text' => 'Cet article semble écrit en anglais. Le site paraît en français : traduisez-le avant de publier.']);
+        }
+        if ($publish && $topic?->needsReview() && $topic->inProgress()) {
+            throw ValidationException::withMessages(['desk_ok' => 'Le contrôle des faits se termine. Enregistrez votre texte, puis publiez dès que le résultat s’affiche en haut de la page.']);
         }
         if ($publish && $topic?->needsReview() && ! $r->boolean('desk_ok')) {
             throw ValidationException::withMessages(['desk_ok' => 'Ce brouillon vient du Desk VOX : cochez la case de relecture, en haut de la page, avant de publier.']);

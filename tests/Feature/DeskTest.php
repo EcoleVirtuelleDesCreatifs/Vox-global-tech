@@ -322,7 +322,8 @@ class DeskTest extends TestCase
         \Illuminate\Support\Facades\Cache::put('vox.scheduler.heartbeat', now()->toIso8601String());
         $this->post('/admin/desk/sujets/'.$t->id.'/cle', ['desk_provider' => 'gemini', 'desk_key' => 'bonne'])->assertRedirect($wait);
         $this->assertSame('recherche', $t->fresh()->draft_state);
-        $this->get($wait)->assertOk()->assertSee('en cours d’écriture')->assertSee('data-reload', false);
+        $this->get($wait)->assertOk()->assertSee('en cours d’écriture')->assertSee('data-poll', false);
+        $this->getJson($wait)->assertExactJson(['state' => 'recherche']);
         $a = Article::firstOrFail();
         $t->update(['draft_state' => 'pret', 'article_id' => $a->id]);
         $this->get($wait)->assertRedirect('/admin/articles/'.$a->id);
@@ -380,5 +381,67 @@ class DeskTest extends TestCase
         $this->setSetting(['desk_provider' => 'gemini', 'desk_key' => \Illuminate\Support\Facades\Crypt::encryptString('AQ.x')]);
         Http::fake(['*/v1beta/openai/chat/completions' => Http::response(['choices' => [['message' => ['content' => '{"a":"ok"}']]]]), '*/v1beta/models/*' => Http::response(['error' => ['message' => 'ACCESS_TOKEN_TYPE_UNSUPPORTED']], 401)]);
         $this->assertSame(['a' => 'ok'], app(\App\Services\Desk\Ai::class)->json('t', 's', 'p', ['type' => 'object', 'required' => ['a'], 'properties' => ['a' => ['type' => 'string']]]));
+    }
+
+    public function test_online_articles_leave_the_drafts_tab(): void
+    {
+        $this->actingAs($this->admin());
+        $a = Article::published()->take(3)->get();
+        $a[0]->update(['title' => 'Déjà en ligne', 'status' => 'publié', 'published_at' => now()->subHour()]);
+        $a[1]->update(['title' => 'Créneau passé', 'status' => 'programmé', 'published_at' => now()->subMinute()]);
+        $a[2]->update(['title' => 'Paraît demain', 'status' => 'programmé', 'published_at' => now()->addDay()]);
+        NewsTopic::query()->delete();
+        foreach ($a as $x) NewsTopic::create(['day' => today(), 'title' => 'S', 'sources' => [], 'status' => 'retenu', 'article_id' => $x->id, 'draft_state' => 'pret', 'reviewed_at' => now()]);
+        $this->get('/admin/desk?onglet=retenus')->assertOk()->assertSee('Paraît demain')->assertDontSee('Déjà en ligne')->assertDontSee('Créneau passé')->assertSee('Brouillons (1)');
+        $a[0]->update(['status' => 'brouillon']);
+        $this->get('/admin/desk?onglet=retenus')->assertSee('Déjà en ligne');
+    }
+
+    public function test_article_opens_before_the_fact_check_ends_but_cannot_be_published(): void
+    {
+        $a = Article::published()->first();
+        $a->update(['status' => 'brouillon']);
+        $t = NewsTopic::create(['day' => today(), 'title' => 'S', 'sources' => [], 'status' => 'retenu', 'article_id' => $a->id, 'draft_state' => 'controle', 'draft_text' => 'x', 'checks' => ['weak' => false, 'items' => []]]);
+        $this->actingAs($this->admin());
+        $this->get('/admin/desk/sujets/'.$t->id.'/article')->assertRedirect('/admin/articles/'.$a->id);
+        $this->post('/admin/desk/sujets/'.$t->id.'/rediger')->assertRedirect('/admin/articles/'.$a->id);
+        $this->get('/admin/desk?onglet=retenus')->assertOk()->assertSee('Relire et modifier')->assertDontSee('Suivre');
+        $this->get('/admin/articles/'.$a->id)->assertOk()->assertSee('data-swap=".dk-chk"', false)->assertDontSee('name="desk_ok"', false);
+        $put = ['title' => $a->title, 'chapo' => $a->chapo, 'text' => str_repeat('Texte corrigé en français pour les lecteurs. ', 5), 'type' => 'article', 'rubrique_id' => $a->rubrique_id, 'date' => today()->toDateString(), 'desk_ok' => 1];
+        $this->put('/admin/articles/'.$a->id, $put + ['action' => 'publish'])->assertSessionHasErrors('desk_ok');
+        $this->post('/admin/articles/'.$a->id.'/statut')->assertSessionHas('err');
+        $this->put('/admin/articles/'.$a->id, $put + ['action' => 'save'])->assertSessionHasNoErrors();
+        // Contrôle en échec : la relecture reste obligatoire
+        $t->update(['draft_state' => 'echec', 'draft_error' => 'Quota.']);
+        $this->get('/admin/articles/'.$a->id)->assertSee('name="desk_ok"', false)->assertSee('Quota.');
+        $this->put('/admin/articles/'.$a->id, ['desk_ok' => 0] + $put + ['action' => 'publish'])->assertSessionHasErrors('desk_ok');
+        $this->put('/admin/articles/'.$a->id, $put + ['action' => 'publish'])->assertSessionHasNoErrors();
+        $this->assertNotNull($t->fresh()->reviewed_at);
+    }
+
+    public function test_slow_model_is_replaced_and_then_tried_last(): void
+    {
+        $this->setSetting(['desk_provider' => 'gemini', 'desk_key' => \Illuminate\Support\Facades\Crypt::encryptString('k')]);
+        $sent = [];
+        Http::fake(['*' => function ($r) use (&$sent) {
+            $sent[] = [str_contains($r->url(), 'lite') ? 'lite' : 'flash', $r['generationConfig']['thinkingConfig']['thinkingLevel'] ?? null];
+            if (end($sent)[0] === 'flash') throw new \Illuminate\Http\Client\ConnectionException('timeout');
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => '{"a":"ok"}']]]]]]);
+        }]);
+        $go = fn () => app(\App\Services\Desk\Ai::class)->json('t', 's', 'p', ['type' => 'object', 'required' => ['a'], 'properties' => ['a' => ['type' => 'string']]]);
+        $this->assertSame(['a' => 'ok'], $go());
+        $go();
+        $this->assertSame([['flash', 'low'], ['lite', null], ['lite', null]], $sent);
+    }
+
+    public function test_a_topic_is_never_written_twice_at_once(): void
+    {
+        $t = NewsTopic::create(['day' => today(), 'title' => 'S', 'sources' => [], 'status' => 'retenu', 'draft_state' => 'recherche']);
+        $lock = \Illuminate\Support\Facades\Cache::lock('vox.desk.sujet.'.$t->id, 60);
+        $lock->get();
+        $this->artisan('vox:rediger')->assertSuccessful();
+        $this->assertSame(['recherche', 0], [$t->fresh()->draft_state, (int) $t->fresh()->draft_tries]);
+        $lock->release();
     }
 }

@@ -14,6 +14,7 @@ use App\Services\Notifier;
 use App\Support\Language;
 use App\Support\Settings;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -33,6 +34,27 @@ class Writer
         ."Ce lien repose sur des faits sourcés : s’il n’existe pas de donnée africaine, dis-le, n’en invente pas.";
 
     public function __construct(private Ai $ai, private Researcher $researcher) {}
+
+    /** Avance un sujet d'une étape, sauf si un autre processus s'en occupe déjà. */
+    public function advance(NewsTopic $t): bool
+    {
+        // Le verrou expire seul si le serveur coupe le processus ; les moteurs lents ont plus de temps
+        $lock = Cache::lock('vox.desk.sujet.'.$t->id, in_array(Ai::provider(), ['claude', 'local'], true) ? 900 : 300);
+        if (! $lock->get()) {
+            return false;
+        }
+        try {
+            $t->refresh();
+            if (! $t->inProgress()) {
+                return false;
+            }
+            $this->step($t);
+
+            return true;
+        } finally {
+            $lock->release();
+        }
+    }
 
     /** Avance d'une étape. Une interruption du serveur ne fait perdre que l'étape en cours. */
     public function step(NewsTopic $t): void

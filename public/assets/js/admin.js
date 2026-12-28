@@ -367,3 +367,25 @@
   var el = document.querySelector('[data-reload]');
   if (el) setTimeout(function () { location.reload(); }, Number(el.getAttribute('data-reload')) * 1000);
 })();
+
+/* Desk VOX : suit une rédaction. Recharge la page, ou remplace seulement un bloc pour ne pas perdre la saisie en cours */
+(function () {
+  var el = document.querySelector('[data-poll]');
+  if (!el) return;
+  var state = el.getAttribute('data-state'), swap = el.getAttribute('data-swap');
+  function again() { setTimeout(check, document.hidden ? 8000 : 2500); }
+  function check() {
+    fetch(el.getAttribute('data-poll'), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        if (d.state === state) return again();
+        if (!swap) return location.reload();
+        return fetch(location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+          var fresh = new DOMParser().parseFromString(html, 'text/html').querySelector(swap);
+          if (fresh) el.replaceWith(fresh);
+        });
+      })
+      .catch(again);
+  }
+  again();
+})();

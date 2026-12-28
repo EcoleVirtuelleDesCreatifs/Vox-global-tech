@@ -4,6 +4,7 @@ namespace App\Services\Desk;
 
 use App\Models\NewsItem;
 use App\Models\NewsTopic;
+use App\Support\Language;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -41,11 +42,12 @@ class Researcher
         })->take(self::MAX_PAGES + 4)->values();
 
         $pages = [];
+        $texts = $this->readAll($urls->pluck('url')->all());
         foreach ($urls as $u) {
             if (count($pages) >= self::MAX_PAGES) {
                 break;
             }
-            $text = $this->read($u['url']);
+            $text = $texts[$u['url']] ?? '';
             if (mb_strlen($text) >= 300) {
                 $pages[] = ['url' => $u['url'], 'title' => $u['title'], 'text' => $text];
             }
@@ -74,12 +76,17 @@ class Researcher
             return collect();
         }
         $out = collect();
-        foreach ([implode(' ', array_slice($names, 0, 3)), $names[0].' (Africa OR Afrique)'] as $k => $q) {
+        $queries = [implode(' ', array_slice($names, 0, 3))];
+        // La seconde recherche, plus lente, ne sert que si le sujet ne parle pas déjà du continent
+        if (! Language::mentionsAfrica($t->title.' '.$start->pluck('title')->implode(' '))) {
+            $queries[] = $names[0].' (Africa OR Afrique)';
+        }
+        foreach ($queries as $k => $q) {
             if ($k && ! app()->runningUnitTests()) {
                 sleep(6); // rythme demandé par le service
             }
             try {
-                $res = Http::timeout(15)->connectTimeout(5)->get('https://api.gdeltproject.org/api/v2/doc/doc', ['query' => $q.' (sourcelang:french OR sourcelang:english)', 'mode' => 'artlist', 'format' => 'json', 'maxrecords' => 12, 'timespan' => '30d', 'sort' => 'hybridrel']);
+                $res = Http::timeout(8)->connectTimeout(4)->get('https://api.gdeltproject.org/api/v2/doc/doc', ['query' => $q.' (sourcelang:french OR sourcelang:english)', 'mode' => 'artlist', 'format' => 'json', 'maxrecords' => 12, 'timespan' => '30d', 'sort' => 'hybridrel']);
                 $out = $out->concat(collect($res->successful() ? $res->json('articles') : [])->filter(fn ($a) => ! empty($a['url']) && ! empty($a['title']))->take(4)->map(fn ($a) => ['url' => $a['url'], 'title' => Str::limit(trim($a['title']), 200), 'name' => $a['domain'] ?? '']));
             } catch (Throwable) {
                 // on continue avec les sources déjà trouvées
@@ -89,17 +96,29 @@ class Researcher
         return $out;
     }
 
-    /** Texte principal d'une page, ou chaîne vide si elle est illisible ou refusée. */
-    public function read(string $url): string
+    /** Lit toutes les pages en même temps. @param string[] $urls @return array<string,string> texte par adresse, vide si illisible ou refusée */
+    private function readAll(array $urls): array
     {
-        if (! $this->http->isPublic($url) || ! $this->allowed($url)) {
-            return '';
+        $urls = array_values(array_filter($urls, fn ($u) => $this->http->isPublic($u)));
+        $this->loadRobots($urls);
+        $urls = array_values(array_filter($urls, fn ($u) => $this->allowed($u)));
+
+        return array_map(fn ($res) => $this->pageText($res), $this->fetch($urls));
+    }
+
+    /** @param string[] $urls @return array<string,mixed> réponse ou erreur, par adresse */
+    private function fetch(array $urls): array
+    {
+        if (! $urls) {
+            return [];
         }
-        try {
-            $res = $this->http->prepare(Http::timeout(12))->get($url);
-        } catch (Throwable) {
-            return '';
-        }
+        $res = Http::pool(fn ($pool) => array_map(fn ($u, $k) => $this->http->prepare($pool->as('p'.$k))->get($u), $urls, array_keys($urls)));
+
+        return array_combine($urls, array_map(fn ($k) => $res['p'.$k] ?? null, array_keys($urls)));
+    }
+
+    private function pageText(mixed $res): string
+    {
         if (! $res instanceof Response || ! $res->successful() || ! str_contains(strtolower($res->header('Content-Type') ?: 'text/html'), 'html')) {
             return '';
         }
@@ -145,39 +164,51 @@ class Researcher
         return mb_substr($best, 0, self::PAGE_CHARS);
     }
 
+    private function root(string $url): string
+    {
+        $p = parse_url($url);
+
+        return $p['scheme'].'://'.$p['host'];
+    }
+
+    /** Récupère ensemble les fichiers robots.txt encore inconnus, gardés un jour. */
+    private function loadRobots(array $urls): void
+    {
+        $roots = array_filter(array_unique(array_map(fn ($u) => $this->root($u), $urls)), fn ($r) => ! Cache::has('vox.robots.'.sha1($r)));
+        foreach ($this->fetch(array_values(array_map(fn ($r) => $r.'/robots.txt', $roots))) as $url => $res) {
+            $rules = $res instanceof Response && $res->successful() ? $this->robotsRules($res->body()) : [];
+            Cache::put('vox.robots.'.sha1($this->root($url)), $rules, 86400);
+        }
+    }
+
+    /** @return array<int, array{0:bool,1:string}> règles qui nous concernent : autorisé ou non, chemin */
+    private function robotsRules(string $body): array
+    {
+        $out = [];
+        $mine = false;
+        $agents = true;
+        foreach (preg_split('/\R/', substr($body, 0, 200000)) as $line) {
+            [$k, $v] = array_pad(array_map('trim', explode(':', preg_replace('/#.*/', '', $line), 2)), 2, '');
+            $k = strtolower($k);
+            if ($k === 'user-agent') {
+                $mine = ($agents ? $mine : false) || $v === '*' || stripos('voxtechglobal-veille', $v) === 0;
+                $agents = true;
+            } elseif (in_array($k, ['allow', 'disallow'], true)) {
+                $agents = false;
+                if ($mine && $v !== '') {
+                    $out[] = [$k === 'allow', $v];
+                }
+            }
+        }
+
+        return $out;
+    }
+
     /** Respecte le fichier robots.txt du site. */
     private function allowed(string $url): bool
     {
         $p = parse_url($url);
-        $root = $p['scheme'].'://'.$p['host'];
-        $rules = Cache::remember('vox.robots.'.sha1($root), 86400, function () use ($root) {
-            try {
-                $res = $this->http->prepare(Http::timeout(8))->get($root.'/robots.txt');
-            } catch (Throwable) {
-                return [];
-            }
-            if (! $res->successful()) {
-                return [];
-            }
-            $out = [];
-            $mine = false;
-            $agents = true;
-            foreach (preg_split('/\R/', substr($res->body(), 0, 200000)) as $line) {
-                [$k, $v] = array_pad(array_map('trim', explode(':', preg_replace('/#.*/', '', $line), 2)), 2, '');
-                $k = strtolower($k);
-                if ($k === 'user-agent') {
-                    $mine = ($agents ? $mine : false) || $v === '*' || stripos('voxtechglobal-veille', $v) === 0;
-                    $agents = true;
-                } elseif (in_array($k, ['allow', 'disallow'], true)) {
-                    $agents = false;
-                    if ($mine && $v !== '') {
-                        $out[] = [$k === 'allow', $v];
-                    }
-                }
-            }
-
-            return $out;
-        });
+        $rules = Cache::get('vox.robots.'.sha1($this->root($url)), []);
         $path = ($p['path'] ?? '/').(isset($p['query']) ? '?'.$p['query'] : '');
         $best = [-1, true];
         foreach ($rules as [$ok, $rule]) {

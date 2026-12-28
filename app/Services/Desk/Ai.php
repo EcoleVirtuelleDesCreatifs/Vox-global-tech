@@ -4,6 +4,7 @@ namespace App\Services\Desk;
 
 use App\Models\AiUsage;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -103,7 +104,7 @@ class Ai
     private function open(callable $call, bool $bearer = true): Response
     {
         try {
-            $h = Http::timeout(self::provider() === 'local' ? 600 : 200)->connectTimeout(10)->acceptJson();
+            $h = Http::timeout(self::provider() === 'local' ? 600 : 90)->connectTimeout(10)->acceptJson();
 
             return $call($bearer && filled(self::key()) ? $h->withToken(self::key()) : $h);
         } catch (Throwable $e) {
@@ -116,9 +117,17 @@ class Ai
     private function openJson(string $task, string $system, string $prompt, array $schema, int $maxTokens): array
     {
         $models = self::provider() === 'local' ? [(string) setting('desk_local_model')] : self::info()['models'];
-        $res = null;
-        foreach ($models as $k => $model) {
-            [$res, $text, $in, $out, $end] = $this->chat($model, $system, $prompt, $task, $schema, $maxTokens, true);
+        // Un modèle saturé il y a peu passe en dernier : inutile de l'attendre à chaque étape
+        usort($models, fn ($a, $b) => Cache::has('vox.desk.sature.'.$a) <=> Cache::has('vox.desk.sature.'.$b));
+        $res = $down = null;
+        foreach ($models as $model) {
+            try {
+                [$res, $text, $in, $out, $end] = $this->chat($model, $system, $prompt, $task, $schema, $maxTokens, true);
+            } catch (RuntimeException $e) {
+                $down = $e; // trop lent ou injoignable : le modèle suivant prend le relais
+                Cache::put('vox.desk.sature.'.$model, 1, 600);
+                continue;
+            }
             if (in_array($res->status(), [400, 422], true) && ! str_contains(strtolower($res->body()), 'api key')) {
                 // Moteur sans schéma strict : le format est décrit dans la consigne
                 [$res, $text, $in, $out, $end] = $this->chat($model, $system."\n\nRéponds uniquement par un objet JSON conforme à ce schéma :\n".json_encode($schema, JSON_UNESCAPED_UNICODE), $prompt, $task, $schema, $maxTokens, false);
@@ -135,6 +144,10 @@ class Ai
             if (! in_array($res->status(), [404, 429, 500, 502, 503, 529], true)) {
                 break;
             }
+            Cache::put('vox.desk.sature.'.$model, 1, 600);
+        }
+        if (! $res && $down) {
+            throw $down;
         }
         if ($res?->successful()) {
             throw new RuntimeException('La réponse de l’IA est inexploitable. Réessayez.');
@@ -153,7 +166,9 @@ class Ai
             // Accès natif de Google : le seul qui accepte à coup sûr les clés récentes (« AQ. »)
             $res = $this->open(fn ($h) => $h->withHeaders(['x-goog-api-key' => (string) self::key()])->post(self::GOOGLE.'/models/'.$model.':generateContent', [
                 'system_instruction' => ['parts' => [['text' => $system]]], 'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                'generationConfig' => ['maxOutputTokens' => $max, 'responseMimeType' => 'application/json'] + ($strict ? ['responseJsonSchema' => $schema] : []),
+                'generationConfig' => ['maxOutputTokens' => $max, 'responseMimeType' => 'application/json'] + ($strict ? ['responseJsonSchema' => $schema] : [])
+                    // Réflexion courte, conseillée par Google pour rédiger ; les modèles « lite » réfléchissent déjà au minimum
+                    + ($strict && ! str_contains($model, 'lite') ? ['thinkingConfig' => ['thinkingLevel' => 'low']] : []),
             ]), false);
             if ($res->status() !== 401) {
                 return [$res, collect($res->json('candidates.0.content.parts'))->reject(fn ($p) => ! empty($p['thought']))->pluck('text')->implode(''),

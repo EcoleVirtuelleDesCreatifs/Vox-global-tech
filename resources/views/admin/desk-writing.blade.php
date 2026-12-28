@@ -5,10 +5,10 @@
 @php($at = array_search($t->draft_state, $steps, true))
 <div class="adm-head"><div><a class="meta" href="{{ route('admin.desk', ['onglet' => 'retenus']) }}">← Brouillons</a><h1 class="dk-wt">{{ $t->title }}</h1></div></div>
 @if ($t->inProgress())
-  <span data-reload="8" hidden></span>
+  <span data-poll="{{ route('admin.desk.writing', $t) }}" data-state="{{ $t->draft_state }}" hidden></span>
   <section class="panel dk-w" role="status"><h2>L’article est en cours d’écriture</h2>
-    <ol class="dk-steps">@foreach (['Recherche des sources', 'Rédaction de l’article complet en français', 'Contrôle des faits'] as $i => $l)<li class="{{ $i < $at ? 'ok' : ($i === $at ? 'now' : '') }}">{{ $l }}</li>@endforeach</ol>
-    <p class="muted mb-0">Comptez quelques minutes. L’article complet s’ouvrira ici, prêt à modifier et à corriger. Vous pouvez aussi quitter cette page : il vous attendra dans « Brouillons ».</p></section>
+    <ol class="dk-steps">@foreach (['Recherche des sources', 'Rédaction de l’article complet en français', 'Contrôle des faits, pendant votre relecture'] as $i => $l)<li class="{{ $i < $at ? 'ok' : ($i === $at ? 'now' : '') }}">{{ $l }}</li>@endforeach</ol>
+    <p class="muted mb-0">L’article s’ouvrira ici dès qu’il est écrit ; le contrôle des faits se termine pendant que vous le relisez. Vous pouvez aussi quitter cette page : il vous attendra dans « Brouillons ».</p></section>
 @elseif (! $ready)
   <section class="panel dk-w"><h2>Une seule étape avant de voir l’article</h2>
     <p>Le site cherche et lit les sources tout seul. Pour écrire en français, il lui faut un moteur de rédaction. Celui de Google est <b>gratuit et sans carte bancaire</b>.</p>

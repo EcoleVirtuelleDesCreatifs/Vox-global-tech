@@ -213,21 +213,20 @@ Artisan::command('vox:sujets {--mail : Envoyer aussi l’e-mail du matin}', func
     $this->info($topics->count().' sujet(s) proposé(s)'.($sent ? ', e-mail envoyé.' : '.'));
 })->purpose('Desk VOX : prépare les sujets du jour');
 
-Artisan::command('vox:rediger', function (\App\Services\Desk\Writer $writer) {
-    $lock = Cache::lock('vox.desk.redaction', 900);
-    if (! $lock->get()) {
-        return $this->info('Une rédaction est déjà en cours.');
-    }
+Artisan::command('vox:rediger {sujet? : Numéro du sujet, sinon tous}', function (\App\Services\Desk\Writer $writer) {
     $start = time();
-    try {
-        // Enchaîne les étapes, puis rend la main : la suite reprend à la minute suivante
-        while (time() - $start < 240 && $t = \App\Models\NewsTopic::whereIn('draft_state', array_keys(\App\Models\NewsTopic::STEPS))->orderBy('updated_at')->first()) {
-            $writer->step($t);
-            $this->line($t->title.' : '.(\App\Models\NewsTopic::STEPS[$t->draft_state] ?? ($t->draft_state === 'pret' ? 'brouillon prêt' : 'échec, '.$t->draft_error)));
+    $only = $this->argument('sujet');
+    // Enchaîne les étapes, puis rend la main : la suite reprend à la minute suivante
+    do {
+        $done = false;
+        foreach (\App\Models\NewsTopic::toDraft()->when($only, fn ($q) => $q->whereKey((int) $only))->get() as $t) {
+            if ($writer->advance($t)) {
+                $this->line($t->title.' : '.(\App\Models\NewsTopic::STEPS[$t->draft_state] ?? ($t->draft_state === 'pret' ? 'brouillon prêt' : 'échec, '.$t->draft_error)));
+                $done = true;
+                break; // l'ordre des priorités est recalculé après chaque étape
+            }
         }
-    } finally {
-        $lock->release();
-    }
+    } while ($done && time() - $start < 240);
 })->purpose('Desk VOX : rédige les sujets retenus');
 
 /*

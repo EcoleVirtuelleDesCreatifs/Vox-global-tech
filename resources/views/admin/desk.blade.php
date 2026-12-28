@@ -45,18 +45,18 @@
 @case('retenus')
   <div class="panel tx">
   @forelse ($kept as $t)
-    @php($st = match (true) { $t->inProgress() => ['sched', \App\Models\NewsTopic::STEPS[$t->draft_state].'…'], $t->draft_state === 'echec' => ['dk-ko', 'Échec'], $t->article?->isLive() => ['ok', 'Publié'], $t->article?->status === 'programmé' => ['ok', 'Programmé'], $t->needsReview() && $t->article => ['sched', 'À relire'], (bool) $t->article => ['draft', 'Brouillon'], default => ['draft', 'À écrire'] })
-    <div class="tx-row dk-kept"><div><b>{{ $t->article?->title ?? $t->title }}</b><span class="meta d-block">{{ ($t->article?->rubrique ?? $t->rubrique)?->name ?? 'Sans rubrique' }}@if ($t->article) · {{ $t->article->isLive() ? 'en ligne depuis le' : 'créneau du' }} {{ $t->article->published_at?->format('d/m à H:i') }}@else · retenu le {{ $t->updated_at->format('d/m') }}@endif @if ($t->draft_state === 'echec')<span class="dk-err d-block">{{ $t->draft_error }}</span>@endif</span></div>
-      @if ($t->inProgress())<a class="mini-btn" href="{{ route('admin.desk.writing', $t) }}">Suivre</a>@endif
+    @php($st = match (true) { $t->inProgress() => ['sched', \App\Models\NewsTopic::STEPS[$t->draft_state].'…'], $t->draft_state === 'echec' => ['dk-ko', 'Échec'], $t->article?->status === 'programmé' => ['ok', 'Programmé'], $t->needsReview() && $t->article => ['sched', 'À relire'], (bool) $t->article => ['draft', 'Brouillon'], default => ['draft', 'À écrire'] })
+    <div class="tx-row dk-kept"><div><b>{{ $t->article?->title ?? $t->title }}</b><span class="meta d-block">{{ ($t->article?->rubrique ?? $t->rubrique)?->name ?? 'Sans rubrique' }}@if ($t->article) · créneau du {{ $t->article->published_at?->format('d/m à H:i') }}@else · retenu le {{ $t->updated_at->format('d/m') }}@endif @if ($t->draft_state === 'echec')<span class="dk-err d-block">{{ $t->draft_error }}</span>@endif</span></div>
+      @if ($t->inProgress() && ! $t->article)<a class="mini-btn" href="{{ route('admin.desk.writing', $t) }}">Suivre</a>@endif
       <span class="status {{ $st[0] }}">{{ $st[1] }}</span>
-      @if ($t->article && ! $t->inProgress())<a class="mini-btn {{ $t->needsReview() ? 'dk-main' : '' }}" href="{{ route('admin.articles.edit', $t->article_id) }}">{{ $t->needsReview() ? 'Relire et modifier' : 'Modifier' }}</a>@endif
+      @if ($t->article)<a class="mini-btn {{ $t->needsReview() ? 'dk-main' : '' }}" href="{{ route('admin.articles.edit', $t->article_id) }}">{{ $t->needsReview() ? 'Relire et modifier' : 'Modifier' }}</a>@endif
       @if (! $t->inProgress() && (! $t->article || $t->draft_state === 'echec'))
         <form method="POST" action="{{ route('admin.desk.draft', $t) }}" class="inline-form">@csrf<button class="mini-btn dk-main" type="submit">{{ $t->draft_state === 'echec' ? 'Réessayer' : 'Rédiger et ouvrir l’article' }}</button></form>
       @endif
       @if (! $t->article && ! $t->inProgress())<a class="mini-btn" href="{{ route('admin.articles.create', ['sujet' => $t->id]) }}">Page vide</a>
       <form method="POST" action="{{ route('admin.desk.status', $t) }}" class="inline-form">@csrf<button class="mini-btn" name="status" value="écarté" type="submit">Écarter</button></form>
       <div class="dk-full">@include('admin.desk-edit', ['t' => $t])</div>@endif</div>
-  @empty<div class="empty"><p>Les sujets que vous choisissez arrivent ici : en rédaction, à relire, puis publiés.</p></div>
+  @empty<div class="empty"><p>Les sujets que vous choisissez arrivent ici : en rédaction, à relire ou programmés. Une fois en ligne, un article se retrouve dans « Articles ».</p></div>
   @endforelse
   </div>
   <p class="note mt-2">Un brouillon de l’IA ne peut pas être publié tant que sa relecture n’est pas confirmée dans l’article.</p>

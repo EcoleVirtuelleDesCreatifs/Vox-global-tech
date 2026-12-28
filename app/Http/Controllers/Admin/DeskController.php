@@ -35,7 +35,10 @@ class DeskController extends Controller
         return view('admin.desk', [
             'tab' => $tab, 'tabs' => $tabs, 'ready' => $ai->ready(), 'state' => Cache::get('vox.desk.state'), 'running' => Cache::has('vox.desk.run'), 'cron' => $this->cron(),
             'topics' => $desk->today(), 'theme' => NewsDesk::theme(),
-            'kept' => NewsTopic::with(['rubrique', 'article'])->where('status', 'retenu')->orderByRaw('reviewed_at is not null')->latest('updated_at')->limit(60)->get(),
+            'kept' => NewsTopic::with(['rubrique:id,name', 'article:id,title,rubrique_id,status,published_at', 'article.rubrique:id,name'])
+                ->select(['id', 'title', 'angle', 'rubrique_id', 'status', 'article_id', 'draft_state', 'draft_error', 'checks', 'reviewed_at', 'updated_at'])
+                ->where('status', 'retenu')->whereDoesntHave('article', fn ($q) => $q->published()) // un article en ligne n'est plus un brouillon
+                ->orderByRaw('reviewed_at is not null')->latest('updated_at')->limit(60)->get(),
             'sources' => NewsSource::withCount(['items' => fn ($q) => $q->where('published_at', '>=', now()->subDay())])->orderBy('zone')->orderBy('name')->get(),
             'read' => NewsItem::where('created_at', '>=', now()->subDay())->count(), 'cost' => AiUsage::monthCost(), 'rubriques' => Rubrique::orderBy('position')->get(['id', 'name']),
             'authors' => $tab === 'reglages' ? Author::orderBy('name')->get() : collect(), 'keyHint' => $tab === 'reglages' && ($k = Ai::key()) ? '…'.substr($k, -4) : null,
@@ -59,13 +62,16 @@ class DeskController extends Controller
         return $hb && now()->diffInMinutes($hb, true) < 4;
     }
 
-    private function background(string $command): void
+    /** Démarre aussitôt, une fois la page envoyée. Le cron reprend le travail si le serveur l'interrompt. */
+    private function background(string $command, array $args = []): void
     {
-        if (! $this->cron()) {
-            dispatch(function () use ($command) {
+        // Sans cette fonction, le navigateur attendrait la fin du travail : on laisse alors faire le cron
+        $detached = function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
+        if ($detached || ! $this->cron()) {
+            dispatch(function () use ($command, $args) {
                 @set_time_limit(0);
                 ignore_user_abort(true);
-                Artisan::call($command);
+                Artisan::call($command, $args);
             })->afterResponse();
         }
     }
@@ -74,22 +80,25 @@ class DeskController extends Controller
     public function draft(NewsTopic $topic, Ai $ai)
     {
         if ($topic->article_id && $topic->draft_state !== 'echec') {
-            return redirect()->route($topic->inProgress() ? 'admin.desk.writing' : 'admin.articles.edit', $topic->inProgress() ? $topic : $topic->article_id);
+            return redirect()->route('admin.articles.edit', $topic->article_id);
         }
         if ($ai->ready() && ! $topic->inProgress()) {
             Writer::queue($topic);
             $topic->update(['chosen_by' => auth()->id()]);
             ActivityLog::record('a demandé un brouillon sur « '.$topic->title.' »');
-            $this->background('vox:rediger');
+            $this->background('vox:rediger', ['sujet' => $topic->id]);
         }
 
         return redirect()->route('admin.desk.writing', $topic);
     }
 
-    /** Page d'attente : avancement, puis ouverture automatique de l'article complet. */
-    public function writing(NewsTopic $topic, Ai $ai)
+    /** Page d'attente : avancement, puis ouverture de l'article dès qu'il est écrit. Le contrôle des faits continue en arrière-plan. */
+    public function writing(Request $r, NewsTopic $topic, Ai $ai)
     {
-        if ($topic->article_id && ! $topic->inProgress() && $topic->draft_state !== 'echec') {
+        if ($r->expectsJson()) {
+            return response()->json(['state' => $topic->draft_state]);
+        }
+        if ($topic->article_id && $topic->draft_state !== 'echec') {
             return redirect()->route('admin.articles.edit', $topic->article_id);
         }
 
