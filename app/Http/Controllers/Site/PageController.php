@@ -33,7 +33,7 @@ class PageController extends Controller
         $seo->publication($publication);
         $seo->crumbs([['Accueil', route('home')], ['Bibliothèque', route('bibliotheque')], [$publication->title, $publication->url()]]);
 
-        return view('site.publication', ['pub' => $publication]);
+        return view('site.publication', ['pub' => $publication, 'others' => Publication::with('cover')->where('id', '!=', $publication->id)->orderByDesc('published_on')->limit(2)->get()]);
     }
 
     public function newsletter(Seo $seo)

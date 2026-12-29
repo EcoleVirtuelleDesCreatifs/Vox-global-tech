@@ -106,4 +106,27 @@ class SeoPositioningTest extends TestCase
         $this->assertNull($p->fresh()->cover_id);
         $this->get($p->url())->assertOk()->assertSee('c-title', false);
     }
+
+    public function test_library_stages_each_book_in_its_cover_colour(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $make = function (string $t, callable $draw, string $on) {
+            $im = imagecreatetruecolor(300, 400);
+            $draw($im);
+            ob_start(); imagepng($im); $f = $t.'.png';
+            \Illuminate\Support\Facades\Storage::disk('public')->put($f, ob_get_clean());
+            $m = \App\Models\Media::create(['name' => $t, 'path' => $f, 'type' => 'Image', 'width' => 300, 'height' => 400]);
+
+            return \App\Models\Publication::create(['slug' => $t, 'title' => $t, 'type' => 'Livre', 'published_on' => $on, 'cover_id' => $m->id, 'color' => 'ink', 'description' => 'Un **bon** livre.', 'toc' => ['A', 'B', 'C', 'D', 'E'], 'price' => 25000]);
+        };
+        \App\Models\Publication::query()->delete();
+        $red = $make('mise-en-scene', function ($im) { imagefill($im, 0, 0, imagecolorallocate($im, 140, 26, 17)); imagefilledrectangle($im, 60, 80, 240, 340, imagecolorallocate($im, 240, 240, 240)); }, '2026-12-01');
+        $white = $make('couverture-seule', fn ($im) => imagefill($im, 0, 0, imagecolorallocate($im, 250, 250, 250)), '2026-11-01');
+        $this->assertSame(['bg' => '#8c1a11', 'light' => false, 'blend' => true], \App\Services\CoverStage::of($red));
+        $this->assertSame([true, false], [\App\Services\CoverStage::of($white)['light'], \App\Services\CoverStage::of($white)['blend']]);
+        $this->get('/bibliotheque')->assertOk()->assertSeeInOrder(['bk-lead on-dark bk-blend', 'mise-en-scene', 'Un bon livre.', 'bk-price', 'et 1 autre chapitre', 'bk-tile on-light bk-solo', 'couverture-seule'], false);
+        $this->get($red->url())->assertOk()->assertSee('<h1 class="bk-title">mise-en-scene</h1>', false)->assertSeeInOrder(['href="#obtenir"', 'Commander le livre', 'Au sommaire', 'Envoyer ma commande', 'À découvrir aussi'], false);
+        $white->update(['price' => 0]);
+        $this->get($white->url())->assertOk()->assertSee('Télécharger le livre')->assertDontSee('id="o-n"', false);
+    }
 }
