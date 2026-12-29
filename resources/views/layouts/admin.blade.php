@@ -30,7 +30,8 @@
       @can('moderate')<a href="{{ route('admin.comments') }}" class="{{ $is('admin.comments*') }}">{!! svg_icon('chat') !!}Commentaires @if ($pendingComments)<span class="badge-n">{{ $pendingComments }}</span>@endif</a>@endcan
       <a href="{{ route('admin.media') }}" class="{{ $is('admin.media*') }}">{!! svg_icon('img') !!}Médiathèque</a>
       @can('edit-others')<a href="{{ route('admin.rubriques') }}" class="{{ $is('admin.rubriques*') }}">{!! svg_icon('folder') !!}Rubriques et dossiers</a>@endcan
-      @can('library')<a href="{{ route('admin.library') }}" class="{{ $is('admin.library*') }}">{!! svg_icon('book') !!}Bibliothèque</a>@endcan
+      @can('library')<a href="{{ route('admin.library') }}" class="{{ $is('admin.library*') }}">{!! svg_icon('book') !!}Bibliothèque</a>
+      <a href="{{ route('admin.sales') }}" class="{{ $is('admin.sales*') }}">{!! svg_icon('chart') !!}Ventes</a>@endcan
       <span class="nav-grp">Audience et revenus</span>
       @can('newsletter')<a href="{{ route('admin.newsletter') }}" class="{{ $is('admin.newsletter*') }}">{!! svg_icon('send') !!}Newsletter</a>
       <a href="{{ route('admin.subscribers') }}" class="{{ $is('admin.subscribers*') }}">{!! svg_icon('mail') !!}Abonnés</a>@endcan

@@ -5,20 +5,23 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Publication;
+use App\Services\Chariow;
 use App\Services\MediaUploader;
 use App\Support\SiteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class LibraryController extends Controller
 {
-    private const MESSAGES = ['title.required' => 'Le titre est obligatoire.', 'cover_file.*' => 'La couverture doit être une image JPG, PNG ou WebP de 10 Mo au plus.', 'file.*' => 'Le fichier doit être un PDF, un EPUB ou un ZIP de 50 Mo au plus.'];
+    private const MESSAGES = ['chariow_product.regex' => 'L’identifiant Chariow ressemble à prd_abc123 : ni espace, ni adresse web.', 'title.required' => 'Le titre est obligatoire.', 'cover_file.*' => 'La couverture doit être une image JPG, PNG ou WebP de 10 Mo au plus.', 'file.*' => 'Le fichier doit être un PDF, un EPUB ou un ZIP de 50 Mo au plus.'];
 
     public function index()
     {
-        return view('admin.library', ['pubs' => Publication::with('cover')->orderByDesc('published_on')->get()]);
+        return view('admin.library', ['pubs' => Publication::with('cover')->orderByDesc('published_on')->get(), 'products' => app(Chariow::class)->products()]);
     }
 
     protected function rules(): array
@@ -27,7 +30,7 @@ class LibraryController extends Controller
             'pages' => 'nullable|integer|min:0|max:5000', 'price' => 'nullable|integer|min:0', 'color' => 'required|in:ink,red,stone',
             'description' => 'nullable|string|max:20000', 'published_on' => 'nullable|date', 'toc' => 'nullable|string|max:2000',
             'file' => 'nullable|file|max:51200|mimes:pdf,epub,zip',
-            'cover_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240', 'remove_cover' => 'nullable|boolean'];
+            'cover_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240', 'remove_cover' => 'nullable|boolean', 'chariow_product' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9_-]+$/']];
     }
 
     public function store(Request $r)
@@ -46,7 +49,10 @@ class LibraryController extends Controller
     public function update(Request $r, Publication $publication)
     {
         if ($r->has('price_only')) {
-            $publication->update($r->validate(['price' => 'required|integer|min:0']));
+            $d = $r->validate(['price' => 'required|integer|min:0']);
+            $this->checkSale($publication->chariow_product, (int) $d['price']);
+            $publication->update($d);
+            SiteCache::flush();
 
             return back()->with('ok', 'Prix mis à jour.');
         }
@@ -59,8 +65,24 @@ class LibraryController extends Controller
         return back()->with('ok', 'Publication enregistrée.');
     }
 
+    /** Le lecteur paie le prix de Chariow : il doit être le même que celui affiché. */
+    protected function checkSale(?string $product, int $price): void
+    {
+        if (! filled($product) || $price <= 0 || ! Chariow::key()) {
+            return;
+        }
+        try {
+            if ($warn = app(Chariow::class)->checkProduct($product, $price)) {
+                session()->flash('err', $warn);
+            }
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['chariow_product' => $e->getMessage()]);
+        }
+    }
+
     protected function fill(Publication $p, array $d, Request $r): void
     {
+        $this->checkSale($d['chariow_product'] ?? null, (int) ($d['price'] ?? 0));
         $p->fill(collect($d)->except(['file', 'toc', 'cover_file', 'remove_cover'])->all());
         $p->pages = $d['pages'] ?? 0; $p->price = $d['price'] ?? 0;
         $p->published_on = $d['published_on'] ?? now();

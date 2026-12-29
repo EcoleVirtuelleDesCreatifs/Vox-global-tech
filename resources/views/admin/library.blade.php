@@ -22,7 +22,7 @@
       <td>{{ $p->type }}</td><td class="nowrap">{{ $p->published_on?->format('d/m/Y') }}</td><td class="num">{{ $p->pages }}</td>
       <td>@if ($p->file_path)<span class="status ok">{{ $p->format }}</span>@else<span class="status draft" title="Aucun fichier : le lecteur recevra un e-mail de confirmation sans lien">Aucun</span>@endif</td>
       <td class="num">{{ nf($p->downloads) }}</td>
-      <td class="num"><form method="POST" action="{{ route('admin.library.update', $p->id) }}" class="d-flex gap-1 justify-content-end">@csrf @method('PUT')<input type="hidden" name="price_only" value="1"><label class="visually-hidden" for="pp-{{ $p->id }}">Prix</label><input id="pp-{{ $p->id }}" name="price" type="number" min="0" step="500" class="form-control form-control-sm num-in" value="{{ $p->price }}"><button class="mini-btn" type="submit">OK</button></form></td>
+      <td class="num"><form method="POST" action="{{ route('admin.library.update', $p->id) }}" class="d-flex gap-1 justify-content-end">@csrf @method('PUT')<input type="hidden" name="price_only" value="1"><input type="hidden" name="_pub" value="prix"><label class="visually-hidden" for="pp-{{ $p->id }}">Prix</label><input id="pp-{{ $p->id }}" name="price" type="number" min="0" step="500" class="form-control form-control-sm num-in" value="{{ $p->price }}"><button class="mini-btn" type="submit">OK</button></form></td>
       <td class="nowrap"><button class="mini-btn" type="button" data-toggle="ed-{{ $p->id }}">Modifier</button>
         <form method="POST" action="{{ route('admin.library.destroy', $p->id) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer « {{ $p->title }} » et son fichier ?">Supprimer</button></form></td>
     </tr>
@@ -30,5 +30,6 @@
     <tr><td colspan="9" class="text-center muted py-4">La bibliothèque est vide.</td></tr>
   @endforelse
   </tbody></table></div></div>
+<datalist id="chariow-products">@foreach ($products as $x)<option value="{{ $x['id'] }}">{{ $x['name'] }}</option>@endforeach</datalist>
 <script src="{{ asset('assets/js/editor.js') }}?v={{ filemtime(public_path('assets/js/editor.js')) }}" defer></script>
 @endsection

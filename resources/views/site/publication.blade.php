@@ -1,6 +1,7 @@
 @extends('layouts.site', ['page' => 'publication'])
 @section('content')
 @php($e = $errors->order)
+@php($sell = \App\Services\Chariow::sells($pub))
 @php($plain = trim($pub->plainDescription()))
 @php($long = $plain !== '' && (\App\Models\Article::summary($plain) !== preg_replace('/\s+/u', ' ', $plain) || trim((string) $pub->description) !== $plain)) {{-- un texte court et sans mise en forme est déjà lisible en haut de page --}}
 <nav class="crumbs wrap bp-crumbs" aria-label="Fil d’Ariane"><a href="{{ route('home') }}">Accueil</a><span>›</span><a href="{{ route('bibliotheque') }}">Bibliothèque</a><span>›</span><span>{{ $pub->title }}</span></nav>
@@ -12,8 +13,20 @@
     <section><h2>Fiche technique</h2><dl class="spec"><div><dt>Type</dt><dd>{{ $pub->type }}</dd></div><div><dt>Parution</dt><dd>{{ fr_date($pub->published_on) }}</dd></div>@if ($pub->pages)<div><dt>Pages</dt><dd>{{ nf($pub->pages) }}</dd></div>@endif<div><dt>Format</dt><dd>{{ $pub->format }}</dd></div></dl></section>
   </div>
   <aside class="bp-order" id="obtenir" aria-labelledby="bp-o">
-    <h2 id="bp-o">{{ $pub->price > 0 ? 'Commander' : 'Télécharger' }}</h2><p class="bp-price">{{ fcfa($pub->price) }}</p>
+    <h2 id="bp-o">{{ $sell ? 'Acheter' : ($pub->price > 0 ? 'Commander' : 'Télécharger') }}</h2><p class="bp-price">{{ fcfa($pub->price) }}</p>
     @if (session('pub_ok'))<p class="ok-t" role="status">{{ session('pub_ok') }}</p>@endif
+    @if (session('pay_err'))<p class="field-err" role="alert">{{ session('pay_err') }}</p>@endif
+    @if ($sell)
+    @php($f = fn ($k, $l, $type = 'text', $ac = '') => '<div><label class="form-label" for="b-'.$k.'">'.$l.'</label><input id="b-'.$k.'" name="'.$k.'" type="'.$type.'" class="form-control '.($e->has($k) ? 'is-bad' : '').'" value="'.e(old($k)).'" autocomplete="'.$ac.'" required>'.($e->has($k) ? '<div class="field-err">'.e($e->first($k)).'</div>' : '').'</div>')
+    <form method="POST" action="{{ route('payment.start', $pub) }}" class="d-grid gap-3" novalidate>@csrf @include('partials.hp')
+      <div class="bp-two">{!! $f('first_name', 'Prénom', 'text', 'given-name') !!}{!! $f('last_name', 'Nom', 'text', 'family-name') !!}</div>
+      {!! $f('email', 'E-mail, pour recevoir le fichier', 'email', 'email') !!}
+      <div><label class="form-label" for="b-country">Pays</label><select id="b-country" name="country" class="form-select" autocomplete="country">@foreach (\App\Services\Chariow::COUNTRIES as $c => [$n, $dial])<option value="{{ $c }}" @selected(old('country', 'CI') === $c)>{{ $n }} (+{{ $dial }})</option>@endforeach</select>@if ($e->has('country'))<div class="field-err">{{ $e->first('country') }}</div>@endif</div>
+      {!! $f('phone', 'Téléphone', 'tel', 'tel-national') !!}
+      <button class="btn btn-red" type="submit">Payer {{ fcfa($pub->price) }}</button>
+    </form>
+    <p class="bp-how">Le paiement s’ouvre à l’étape suivante. Il est traité par Chariow, à qui ces informations sont transmises.</p>
+    @else
     <form method="POST" action="{{ route('publication.get', $pub) }}" class="d-grid gap-3" novalidate>@csrf
       @if ($pub->price > 0)
         <div><label class="form-label" for="o-n">Nom</label><input id="o-n" name="name" class="form-control {{ $e->has('name') ? 'is-bad' : '' }}" value="{{ old('name') }}" autocomplete="name">@if ($e->has('name'))<div class="field-err">{{ $e->first('name') }}</div>@endif</div>
@@ -23,6 +36,7 @@
       <button class="btn btn-red" type="submit">{{ $pub->price > 0 ? 'Envoyer ma commande' : 'Télécharger gratuitement' }}</button>
     </form>
     @if ($pub->price > 0)<p class="bp-how">Rien à payer maintenant : nous vous contactons pour le règlement (Mobile Money, carte ou virement) et l’envoi.</p>@endif
+    @endif
   </aside>
 </div>
 @if ($others->count())<section class="wrap bp-others"><h2>À découvrir aussi</h2><div class="bk-more-grid" style="padding-inline:0">@foreach ($others as $p)@include('partials.book-stage', ['p' => $p, 'lead' => false])@endforeach</div></section>@endif

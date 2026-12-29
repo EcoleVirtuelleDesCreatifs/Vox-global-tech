@@ -23,6 +23,9 @@
     <div class="col-6 col-md-2"><label class="form-label" for="pf-pr-{{ $id }}">Prix (FCFA)</label><input id="pf-pr-{{ $id }}" name="price" type="number" min="0" class="form-control" value="{{ $v('price', $p?->price ?? 0) }}"><span class="note">0 = gratuit</span></div>
     <div class="col-6 col-md-2"><label class="form-label" for="pf-d-{{ $id }}">Parution</label><input id="pf-d-{{ $id }}" name="published_on" type="date" class="form-control" value="{{ $v('published_on', ($p ? $p->published_on : now())?->format('Y-m-d')) }}"></div>
     <div class="col-6 col-md-3"><label class="form-label" for="pf-c-{{ $id }}">Couleur sans image</label><select id="pf-c-{{ $id }}" name="color" class="form-select">@foreach (['ink' => 'Noir', 'red' => 'Rouge', 'stone' => 'Pierre'] as $k => $l)<option value="{{ $k }}" @selected($v('color', $p?->color) === $k)>{{ $l }}</option>@endforeach</select></div>
+    <div class="col-md-6"><label class="form-label" for="pf-ch-{{ $id }}">Produit Chariow (vente en ligne)</label><input id="pf-ch-{{ $id }}" name="chariow_product" class="form-control" value="{{ $v('chariow_product', $p?->chariow_product) }}" maxlength="120" placeholder="prd_…" list="chariow-products" autocomplete="off">
+      @if ($mine)@error('chariow_product')<div class="field-err">{{ $message }}</div>@enderror @endif
+      <p class="note mt-1 mb-0">Fichiers numériques seulement. Le prix doit être le même dans Chariow. Vide : le site garde le formulaire de commande.</p></div>
     <div class="col-12"><span class="form-label d-block" id="pf-dl-{{ $id }}">Présentation</span>
       <div class="ed" data-write-scope>
         <div class="ae-tools" role="toolbar" aria-label="Mise en forme de la présentation" aria-controls="pf-r-{{ $id }}">

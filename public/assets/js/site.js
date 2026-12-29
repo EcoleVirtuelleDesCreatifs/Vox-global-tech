@@ -259,3 +259,16 @@
   }
   onScroll();
 })();
+
+/* Guichet de paiement : la page change dès que la vente est confirmée */
+(function () {
+  var el = document.querySelector('[data-pay-state]'), n = 0;
+  if (!el) return;
+  function next() { if (n++ < 400) setTimeout(check, document.hidden ? 15000 : 5000); }
+  function check() {
+    fetch(el.getAttribute('data-pay-state'), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : { status: 'en attente' }; })
+      .then(function (d) { if (d.status === 'en attente') next(); else location.reload(); }).catch(next);
+  }
+  next();
+})();

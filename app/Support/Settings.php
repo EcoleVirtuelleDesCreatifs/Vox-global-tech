@@ -38,6 +38,9 @@ class Settings
         'notify_comments' => true,
         'notify_forms' => true,
         'weekly_report' => true,
+        'chariow_on' => false,       // guichet de paiement de la bibliothèque
+        'chariow_key' => '',         // clé API, chiffrée
+        'chariow_secret' => '',      // secret des notifications de vente, chiffré
         'desk_on' => true,           // Desk VOX : veille et sujets du matin
         'desk_mail' => true,
         'desk_count' => 8,           // sujets proposés par édition

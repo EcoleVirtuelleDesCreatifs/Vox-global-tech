@@ -18,7 +18,7 @@
       @if ($detail)<h1 class="bk-title">{{ $p->title }}</h1>@else<h2 class="bk-title"><a href="{{ $p->url() }}">{{ $p->title }}</a></h2>@endif
       @if ($p->subtitle)<p class="bk-sub">{{ $p->subtitle }}</p>@endif
       @if ($text !== '')<p class="bk-desc">{{ $detail ? \App\Models\Article::summary($text) : \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', $text), $lead ? 320 : 150, '…', preserveWords: true) }}</p>@endif
-      <div class="bk-buy">@if ($detail && $p->price > 0)<a class="bk-cta" href="#obtenir">Commander {{ $what }}</a>
+      <div class="bk-buy">@if ($detail && $p->price > 0)<a class="bk-cta" href="#obtenir">{{ \App\Services\Chariow::sells($p) ? 'Acheter' : 'Commander' }} {{ $what }}</a>
         @elseif ($detail)<form method="POST" action="{{ route('publication.get', $p) }}">@csrf<button class="bk-cta" type="submit">Télécharger {{ $what }}</button></form>
         @else<a class="bk-cta" href="{{ $p->url() }}">Découvrir {{ $what }}<span class="visually-hidden"> : {{ $p->title }}</span></a>@endif
         <span class="bk-price">{{ fcfa($p->price) }}</span>@if ($p->pages)<span class="bk-pages">{{ nf($p->pages) }} pages</span>@endif @if ($detail && $p->format)<span class="bk-pages">{{ $p->format }}</span>@endif</div>
