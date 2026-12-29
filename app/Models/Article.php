@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Article extends Model
@@ -36,6 +37,42 @@ class Article extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    protected static function booted(): void
+    {
+        // Une adresse déjà en ligne qui change reste valable : elle renvoie vers la nouvelle
+        static::updated(function (self $a) {
+            if ($a->wasChanged('slug') && $a->published_at?->isPast() && ($old = $a->getPrevious()['slug'] ?? null)) {
+                self::redirect($old, $a->id);
+            }
+        });
+        // Une page qui existe passe avant une ancienne redirection
+        static::saved(function (self $a) {
+            if (($a->wasRecentlyCreated || $a->wasChanged('slug', 'status')) && $a->isLive()) {
+                DB::table('article_redirects')->where('slug', $a->slug)->delete();
+            }
+        });
+    }
+
+    public static function redirect(string $slug, int $to): void
+    {
+        DB::table('article_redirects')->updateOrInsert(['slug' => $slug], ['article_id' => $to, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Article en ligne vers lequel renvoie une ancienne adresse. */
+    public static function movedTo(string $slug): ?self
+    {
+        $id = DB::table('article_redirects')->where('slug', $slug)->value('article_id');
+        for ($i = 0; $id && $i < 5; $i++) { // une page fusionnée peut l'être à son tour
+            $a = static::find($id);
+            if (! $a || $a->isLive()) {
+                return $a;
+            }
+            $id = DB::table('article_redirects')->where('slug', $a->slug)->value('article_id');
+        }
+
+        return null;
     }
 
     /* ---------------- Relations ---------------- */
@@ -141,6 +178,38 @@ class Article extends Model
         return (bool) preg_match('/[ÉEée]cole Virtuelle des Cr[ée]atifs|\bEVC\b/u', $this->title.' '.$this->chapo.' '.$this->plainText());
     }
 
+    /** Retire des adresses les marqueurs de suivi (utm_source=chatgpt.com, fbclid…). */
+    public static function stripTracking(string $text): string
+    {
+        return preg_replace_callback('~https?://[^\s)"<>\]]+~u', function ($m) {
+            $url = preg_replace('/(?<=[?&])(?:utm_[a-z_]+|fbclid|gclid)=[^&#]*&?/i', '', $m[0]);
+
+            return $url === $m[0] ? $url : preg_replace('/[?&]+(?=#|$)/', '', $url);
+        }, $text) ?? $text;
+    }
+
+    /** Sources affichées : nom et lien séparés, sans doublon. @return array<int, array{name:string,url:?string}> */
+    public function sourceList(): array
+    {
+        $out = [];
+        foreach ($this->sources ?? [] as $s) {
+            $s = trim(self::stripTracking((string) $s));
+            $name = $s;
+            $url = null;
+            if (preg_match('~^(.*?)\[([^\]]+)\]\((https?://[^\s)]+)\)(.*)$~u', $s, $m)) {
+                [$name, $url] = [$m[1].$m[2].$m[4], $m[3]];
+            } elseif (preg_match('~^(.*?)[\s,:—–(-]*(https?://[^\s)]+)\)?$~u', $s, $m)) {
+                [$name, $url] = [$m[1], $m[2]];
+            }
+            $name = trim($name) ?: preg_replace('/^www\./', '', (string) parse_url((string) $url, PHP_URL_HOST));
+            if ($name !== '') {
+                $out[$url ? rtrim($url, '/') : $name] ??= ['name' => $name, 'url' => $url];
+            }
+        }
+
+        return array_values($out);
+    }
+
     public function hue(): int
     {
         return ($this->id * 37) % 4;
@@ -236,8 +305,8 @@ class Article extends Model
             elseif (! empty($b['q'])) $md .= '> « '.$b['q'].' »'.(! empty($b['who']) ? ' — '.$b['who'] : '')."\n\n";
             elseif (! empty($b['qa'])) $md .= '**'.$b['qa'][0]."**\n\n".$b['qa'][1]."\n\n";
         }
-        if ($this->sources) {
-            $md .= "## Sources\n\n".collect($this->sources)->map(fn ($s) => '- '.$s)->implode("\n")."\n";
+        if ($sources = $this->sourceList()) {
+            $md .= "## Sources\n\n".collect($sources)->map(fn ($s) => '- '.$s['name'].($s['url'] ? ' — '.$s['url'] : ''))->implode("\n")."\n";
         }
 
         return $md;
@@ -259,7 +328,7 @@ class Article extends Model
 
     public static function renderText(string $text): string
     {
-        return Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'max_nesting_level' => 20]);
+        return Str::markdown(self::stripTracking($text), ['html_input' => 'strip', 'allow_unsafe_links' => false, 'max_nesting_level' => 20]);
     }
 
     /** HTML affiché dans l'éditeur visuel (reconverti en texte par public/assets/js/editor.js). */
@@ -301,7 +370,12 @@ class Article extends Model
 
     public static function uniqueSlug(string $title, ?int $ignoreId = null): string
     {
-        $base = Str::limit(Str::slug($title), 70, '') ?: 'article';
+        // Sans les élisions (l', d', qu') ni mot coupé : « l'ARTCI » donne « artci », que Google reconnaît
+        $base = Str::slug(preg_replace("/(?<![\p{L}])(?:l|d|s|n|j|m|c|t|qu)['’](?=\p{L})/iu", '', $title));
+        if (strlen($base) > 70) {
+            $base = preg_replace('/-[^-]*$/', '', substr($base, 0, 71));
+        }
+        $base = $base ?: 'article';
         $slug = $base;
         $i = 2;
         while (static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {

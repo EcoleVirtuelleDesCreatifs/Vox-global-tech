@@ -7,7 +7,7 @@
     <div>
       <span class="eyebrow">{{ $pub->type }}</span>
       <h1>{{ $pub->title }}</h1><p class="lead-muted">{{ $pub->subtitle }}</p>
-      <p>{{ $pub->description }}</p>
+      @if (filled($pub->description))<div class="prose pub-prose">{!! \App\Models\Article::renderText($pub->description) !!}</div>@endif
       <dl class="spec"><div><dt>Parution</dt><dd>{{ fr_date($pub->published_on) }}</dd></div><div><dt>Pages</dt><dd>{{ $pub->pages }}</dd></div><div><dt>Format</dt><dd>{{ $pub->format }}</dd></div><div><dt>Prix</dt><dd>{{ fcfa($pub->price) }}</dd></div></dl>
       <div id="obtenir">
         @if (session('pub_ok'))<p class="ok-t" role="status">{{ session('pub_ok') }}</p>@endif

@@ -4,7 +4,7 @@
   <header class="wrap ap-head">
     <nav class="crumbs" aria-label="Fil d’Ariane"><a href="{{ route('home') }}">Accueil</a>@if ($article->rubrique)<span>/</span><a href="{{ route('rubrique', $article->rubrique) }}">{{ $article->rubrique->name }}</a>@endif
       @if ($article->sub && $article->rubrique)<span>/</span><a href="{{ $article->rubrique->subUrl($article->sub) }}" class="crumb-btn">{{ $article->sub }}</a>@endif</nav>
-    <p class="ap-kicker"><span class="nature {{ $article->nature === 'Opinion' ? 'op' : '' }}">{{ $article->label() }}</span>@if ($article->theme)<span class="sep">·</span><a href="{{ route('theme', $article->theme) }}">{{ $article->theme->name }}</a>@endif @if ($article->country)<span class="sep">·</span><span>{{ $article->country }}</span>@endif</p>
+    <p class="ap-kicker"><span class="nature {{ $article->nature === 'Opinion' ? 'op' : '' }}">{{ $article->label() }}</span>@if ($article->theme)<span class="sep">·</span><a href="{{ route('theme', $article->theme) }}">{{ $article->theme->name }}</a>@endif @if ($article->country)<span class="sep">·</span>@if ($country)<a href="{{ \App\Support\Countries::url($country) }}">{{ $article->country }}</a>@else<span>{{ $article->country }}</span>@endif @endif</p>
     @if ($preview)<p class="preview-note" role="status">Aperçu réservé à la rédaction : cet article est {{ $article->status === 'programmé' ? 'programmé pour le '.fr_date($article->published_at).' à '.$article->published_at->format('H\hi') : 'en '.$article->status }} et n’est pas visible des lecteurs. <a href="{{ route('admin.articles.edit', $article->id) }}">Modifier</a></p>@endif
     <h1>{{ $article->title }}</h1>
     <p class="ap-chapo">{{ $article->chapo }}</p>
@@ -43,17 +43,19 @@
       @endif
       <div class="prose">
         @php($blocks = $article->blocks())
+        @php($at = $inline ? collect($blocks)->keys()->first(fn ($k) => $k >= max(2, intdiv(count($blocks), 2)) && ! empty($blocks[$k]['p'])) : null)
         @foreach ($blocks as $i => $b)
-          @if (!empty($b['p']))<div class="{{ $i === 0 ? 'lead' : '' }}">{!! \App\Models\Article::renderText($b['p']) !!}</div>
+          @if (!empty($b['p']))<div class="{{ $i === 0 ? 'lead' : '' }}">{!! $links->apply(\App\Models\Article::renderText($b['p'])) !!}</div>
           @elseif (!empty($b['h']))<h2 id="blk-{{ $i }}">{{ $b['h'] }}</h2>
           @elseif (!empty($b['q']))<blockquote><p>« {{ $b['q'] }} »</p>@if (!empty($b['who']))<cite>{{ $b['who'] }}</cite>@endif</blockquote>
           @elseif (!empty($b['qa']))<div class="qa"><p class="q">{{ $b['qa'][0] }}</p><p class="a">{{ $b['qa'][1] }}</p></div>
           @endif
+          @if ($i === $at)<p class="read-also"><b>À lire aussi :</b> <a href="{{ $inline->url() }}">{{ $inline->title }}</a></p>@endif
           @if ($i === 1 && count($blocks) > 3)@include('partials.ad', ['pos' => 'inarticle'])@endif
         @endforeach
       </div>
       @if ($article->mentionsFounder())<p class="disclose"><b>Transparence :</b> l’École Virtuelle des Créatifs (EVC), citée dans cet article, est à l’origine de VOX TECH GLOBAL.</p>@endif
-      @if ($article->sources)<section class="sources"><h2>Sources</h2><ul>@foreach ($article->sources as $s)<li>@if (preg_match('~^(.*?)\s*[—–]\s*(https://[^\s]+)$~u', $s, $source))<a href="{{ $source[2] }}" target="_blank" rel="noopener noreferrer">{{ $source[1] }}</a>@else{{ $s }}@endif</li>@endforeach</ul></section>@endif
+      @if ($srcs = $article->sourceList())<section class="sources"><h2>Sources</h2><ul>@foreach ($srcs as $s)<li>@if ($s['url'])<a href="{{ $s['url'] }}" target="_blank" rel="noopener">{{ $s['name'] }}</a>@else{{ $s['name'] }}@endif</li>@endforeach</ul></section>@endif
       @php($u = urlencode($article->url()))
       <nav class="share-end" aria-label="Partager cet article"><strong>Partager</strong>
         <a href="https://wa.me/?text={{ urlencode($article->title.' '.$article->url()) }}" target="_blank" rel="noopener">WhatsApp</a>

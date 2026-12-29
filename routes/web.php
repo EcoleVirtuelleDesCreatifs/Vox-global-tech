@@ -51,6 +51,8 @@ Route::middleware(['maintenance', 'track', 'pagecache'])->group(function () {
         Route::get('/rubrique/{rubrique}/{sousRubrique}', 'rubrique')->where('sousRubrique', '[a-z0-9-]+')->name('rubrique.sub');
         Route::get('/theme/{theme}', 'theme')->name('theme');
         Route::get('/auteur/{author}', 'author')->name('auteur');
+        Route::get('/pays', 'countries')->name('pays.index');
+        Route::get('/pays/{pays}', 'country')->where('pays', '[a-z-]+')->name('pays');
         Route::get('/dossiers', 'dossiers')->name('dossiers');
         Route::get('/dossier/{dossier}', 'dossier')->name('dossier');
         Route::get('/recherche', 'search')->name('recherche');
@@ -124,6 +126,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/articles/{article:id}', [Admin\ArticleController::class, 'destroy'])->name('articles.destroy');
         Route::post('/articles/{article:id}/statut', [Admin\ArticleController::class, 'toggle'])->middleware('can:publish')->name('articles.toggle');
         Route::post('/articles-groupes', [Admin\ArticleController::class, 'bulk'])->name('articles.bulk');
+        Route::middleware('can:edit-others')->controller(Admin\SeoController::class)->group(function () {
+            Route::get('/referencement', 'index')->name('seo');
+            Route::post('/referencement/doublon', 'merge')->middleware('can:publish')->name('seo.merge');
+        });
         Route::get('/calendrier', [Admin\ArticleController::class, 'calendar'])->name('calendar');
 
         Route::middleware('can:moderate')->group(function () {

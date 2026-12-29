@@ -107,6 +107,8 @@
       <div class="mb-2"><label class="form-label" for="e-ev">Date de l’information (facultatif)</label><input id="e-ev" type="date" name="event_date" class="form-control" value="{{ old('event_date', $a->event_date?->format('Y-m-d')) }}"><p class="note mb-0">À remplir si l’événement est plus ancien que la mise en ligne.</p></div>
       <div class="fiche-edit">
         <h2 class="h-sm">Référencement (SEO) et partage</h2>
+        @if ($seoIssues)<ul class="note mb-3 ps-3">@foreach ($seoIssues as [$lv, $txt])<li class="{{ $lv >= 3 ? 'dk-err' : '' }}">{{ $txt }}</li>@endforeach</ul><p class="note">Liste mise à jour à chaque enregistrement.</p>
+        @elseif ($seoIssues !== null)<p class="note dk-ok">Rien à signaler pour le référencement.</p>@endif
         <div class="row g-3">
           <div class="col-12"><label class="form-label" for="e-sl">Adresse de la page</label><input id="e-sl" name="slug" class="form-control" value="{{ old('slug', $a->slug) }}" placeholder="générée depuis le titre" pattern="[a-z0-9-]*">@error('slug')<div class="field-err">{{ $message }}</div>@enderror</div>
           <div class="col-12"><label class="form-label" for="e-st">Titre pour Google</label><input id="e-st" name="seo_title" class="form-control" value="{{ old('seo_title', $a->seo_title) }}" maxlength="70" placeholder="{{ $a->title }}" data-counter="60"><div class="char-c" data-for="e-st">0 / 60</div></div>

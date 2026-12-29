@@ -12,6 +12,7 @@ use App\Models\Theme;
 use App\Services\Analytics;
 use App\Services\IndexNow;
 use App\Services\OgImage;
+use App\Support\Countries;
 use Illuminate\Support\Facades\Cache;
 
 class SeoController extends Controller
@@ -44,10 +45,12 @@ class SeoController extends Controller
             'publications' => Publication::exists(),
             default => true,
         });
-        $last = Article::published()->max('updated_at');
+        // Date propre à chaque plan : une date fausse fait ignorer l'information par Google
+        $changed = Article::indexable()->max('updated_at');
+        $dates = ['pages' => $changed, 'articles' => $changed, 'taxonomies' => $changed, 'news' => Article::indexable()->max('published_at'), 'publications' => Publication::max('updated_at')];
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
         foreach ($parts as $p) {
-            $xml .= '  <sitemap><loc>'.e(route('sitemap.part', $p)).'</loc>'.($last ? '<lastmod>'.\Illuminate\Support\Carbon::parse($last)->toAtomString().'</lastmod>' : '')."</sitemap>\n";
+            $xml .= '  <sitemap><loc>'.e(route('sitemap.part', $p)).'</loc>'.(($last = $dates[$p]) ? '<lastmod>'.\Illuminate\Support\Carbon::parse($last)->toAtomString().'</lastmod>' : '')."</sitemap>\n";
         }
 
         return response($xml.'</sitemapindex>', 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
@@ -94,6 +97,8 @@ class SeoController extends Controller
                         if (in_array($s->sub, $r->subs ?? [], true)) $urls[] = [$r->subUrl($s->sub), $s->m, 'weekly', '0.6'];
                     }
                 }
+                if ($lands = Countries::indexable()) $urls[] = [route('pays.index'), null, 'weekly', '0.6'];
+                foreach ($lands as $s => $c) $urls[] = [Countries::url($s), $c['last'], 'daily', '0.7'];
                 foreach (Theme::whereHas('articles', $live)->get() as $t) $urls[] = [route('theme', $t), null, 'daily', '0.6'];
                 foreach (Dossier::whereHas('articles', $live)->get() as $d) $urls[] = [route('dossier', $d), $d->updated_at, 'weekly', '0.7'];
                 foreach (Author::whereHas('articles', $live)->get() as $au) $urls[] = [route('auteur', $au), null, 'weekly', '0.5'];

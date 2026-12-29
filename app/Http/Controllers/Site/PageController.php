@@ -16,7 +16,7 @@ class PageController extends Controller
     public function library(Request $r, Seo $seo)
     {
         $type = (string) $r->query('type', '');
-        $pubs = Publication::when($type, fn ($q) => $q->where('type', $type))->orderByDesc('published_on')->get();
+        $pubs = Publication::with('cover')->when($type, fn ($q) => $q->where('type', $type))->orderByDesc('published_on')->get();
         $types = Publication::select('type')->distinct()->pluck('type');
         $seo->title('Bibliothèque : magazines, e-books, rapports')->description('Magazines, livres, e-books, rapports et documentations techniques des inventions suivies par '.setting('name').'.');
         $seo->canonical = route('bibliotheque');

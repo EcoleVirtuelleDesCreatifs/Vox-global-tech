@@ -118,9 +118,9 @@
   }
 
   document.querySelectorAll("[data-writing-editor]").forEach(function (box) {
-    var field = box.querySelector("textarea"), rich = box.querySelector("[data-writing-rich]"), file = box.querySelector("[data-writing-file]"), form = field.form;
-    var status = form.querySelector("[data-writing-status]"), page = box.parentNode, tools = form.querySelector(".ae-tools"), style = form.querySelector("[data-write-style]"), dlg = form.querySelector("[data-writing-dialog]");
-    var btn = function (n) { return form.querySelector('[data-write-command="' + n + '"]'); };
+    var field = box.querySelector("textarea"), rich = box.querySelector("[data-writing-rich]"), file = box.querySelector("[data-writing-file]"), form = field.form, scope = box.closest("[data-write-scope]") || form; // plusieurs éditeurs possibles par page
+    var status = scope.querySelector("[data-writing-status]"), page = box.parentNode, tools = scope.querySelector(".ae-tools"), style = scope.querySelector("[data-write-style]"), dlg = scope.querySelector("[data-writing-dialog]");
+    var btn = function (n) { return scope.querySelector('[data-write-command="' + n + '"]'); };
     var initial = field.value, source = false, range = null, submitting = false, timer;
     function message(t) { status.textContent = t; status.title = t; }
     function api(url, body, json) {
@@ -251,7 +251,7 @@
       state();
     }
     tools.addEventListener("mousedown", function (e) { if (e.target.closest("button")) e.preventDefault(); }); // garde la sélection
-    form.querySelectorAll("[data-write-command]").forEach(function (b) { b.addEventListener("click", function () { command(b.dataset.writeCommand); }); });
+    scope.querySelectorAll("[data-write-command]").forEach(function (b) { b.addEventListener("click", function () { command(b.dataset.writeCommand); }); });
     style.addEventListener("change", function () { block(style.value); });
     file.addEventListener("change", function () { upload(file.files[0]); });
 
@@ -286,6 +286,7 @@
     window.addEventListener("beforeunload", function (e) { if (!submitting && field.value !== initial) { e.preventDefault(); e.returnValue = ""; } });
 
     var saved = null;
+    if (box.hasAttribute("data-draft-clear")) { try { sessionStorage.removeItem(box.dataset.draftKey); } catch (e) {} }
     try { saved = JSON.parse(sessionStorage.getItem(box.dataset.draftKey) || "null"); if (saved && typeof saved.text === "string" && saved.text !== field.value) { btn("restore").hidden = false; message("Une copie locale plus récente est disponible."); } else saved = null; } catch (e) {}
     emptyState();
 
@@ -299,6 +300,7 @@
 
     /* Volet des réglages */
     var pane = form.querySelector("[data-settings]"), veil = form.querySelector(".ae-veil"), open = form.querySelector("[data-settings-toggle]");
+    if (!pane || !open) return; // la bibliothèque n'a pas ce volet
     function settings(on) { pane.hidden = veil.hidden = !on; open.setAttribute("aria-expanded", String(on)); if (on) pane.querySelector("button").focus(); else open.focus(); }
     open.addEventListener("click", function () { settings(pane.hidden); });
     form.querySelectorAll("[data-settings-close]").forEach(function (b) { b.addEventListener("click", function () { settings(false); }); });

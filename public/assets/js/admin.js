@@ -195,7 +195,7 @@
   /* ---------- Éditeur d'article ---------- */
   var ed = $("form[data-editor]");
   if (ed) {
-    var slugify = function (s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’]/g, "-").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90); };
+    var slugify = function (s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/(^|[^a-z])(?:l|d|s|n|j|m|c|t|qu)['’](?=[a-z])/g, "$1").replace(/['’]/g, "-").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90); };
     var val = function (id) { var x = document.getElementById(id); return x ? x.value.trim() : ""; };
     var ph = function (id) { var x = document.getElementById(id); return x ? (x.getAttribute("placeholder") || "") : ""; };
     // Mots et temps de lecture
@@ -389,3 +389,15 @@
   }
   again();
 })();
+
+/* Bibliothèque : aperçu de la couverture choisie */
+document.addEventListener('change', function (e) {
+  if (!e.target.matches('[data-pub-cover]') || !e.target.files[0]) return;
+  var prev = e.target.closest('.pub-cover').querySelector('[data-pub-prev]');
+  prev.textContent = '';
+  prev.style.backgroundImage = 'url("' + URL.createObjectURL(e.target.files[0]) + '")';
+});
+document.addEventListener('click', function (e) { // le formulaire de modification s'ouvre au-dessus de la liste
+  var b = e.target.closest && e.target.closest('[data-toggle^="ed-"]'), p = b && document.getElementById(b.getAttribute('data-toggle'));
+  if (p && p.classList.contains('pub-panel')) setTimeout(function () { if (!p.hidden) window.scrollTo({ top: p.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }, 0);
+});

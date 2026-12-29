@@ -4,15 +4,21 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\Article;
+use App\Services\InternalLinks;
+use App\Support\Countries;
 use App\Support\Seo;
 use Illuminate\Http\Request;
 
 class ArticleController extends Controller
 {
-    public function show(Request $request, string $slug, Seo $seo)
+    public function show(Request $request, string $slug, Seo $seo, InternalLinks $links)
     {
-        $article = Article::with(['rubrique', 'author', 'theme', 'cover'])->where('slug', $slug)->firstOrFail();
-        $preview = ! $article->isLive();
+        $article = Article::with(['rubrique', 'author', 'theme', 'cover'])->where('slug', $slug)->first();
+        $preview = ! $article?->isLive();
+        if ((! $article || ($preview && ! $request->user())) && $moved = Article::movedTo($slug)) {
+            return redirect()->to($moved->url(), 301);
+        }
+        abort_if(! $article, 404);
         if ($preview && (! $request->user()?->active || ! $request->user()->canDo('draft'))) {
             abort(404);
         }
@@ -36,11 +42,11 @@ class ArticleController extends Controller
         $others = fn () => Article::published()->with(['rubrique', 'author', 'theme', 'cover'])->where('id', '!=', $article->id);
         $next = $others()->where('rubrique_id', $article->rubrique_id)->where('published_at', '<=', $article->published_at ?? now())->latestFirst()->first()
             ?? $others()->latestFirst()->first();
-        // Même thématique et même rubrique d'abord, puis l'une ou l'autre
-        $related = $others()->when($next, fn ($q) => $q->where('id', '!=', $next->id))
-            ->where(fn ($q) => $q->where('rubrique_id', $article->rubrique_id)->when($article->theme_id, fn ($w, $t) => $w->orWhere('theme_id', $t)))
-            ->orderByRaw('(CASE WHEN theme_id = ? THEN 2 ELSE 0 END) + (CASE WHEN rubrique_id = ? THEN 1 ELSE 0 END) DESC', [$article->theme_id, $article->rubrique_id])
-            ->latestFirst()->limit(3)->get();
+        // Les plus proches par le sujet : le premier est proposé au milieu du texte s'il l'est vraiment
+        $related = $links->related($article, 4, $next ? [$next->id] : []);
+        $inline = $related->first(fn ($x) => $x->near >= 5);
+        $related = $related->reject(fn ($x) => $x->is($inline))->take(3)->values();
+        $country = collect(Countries::slugs($article->country))->first(fn ($c) => isset(Countries::covered()[$c]));
 
         // Les quatre articles qui précèdent dans la rubrique (en boucle) : chacun reçoit ainsi plusieurs liens internes
         $ring = fn () => Article::published()->select(['id', 'slug', 'title'])->where('rubrique_id', $article->rubrique_id)->where('id', '!=', $article->id)->orderByDesc('id');
@@ -49,7 +55,7 @@ class ArticleController extends Controller
             $more = $more->concat($ring()->where('id', '>', $article->id)->limit(4 - $more->count())->get());
         }
 
-        return view('site.article', compact('article', 'comments', 'related', 'next', 'preview', 'more'));
+        return view('site.article', compact('article', 'comments', 'related', 'next', 'preview', 'more', 'inline', 'links', 'country'));
     }
 
     /** Version Markdown de l'article (pour les assistants IA et agents). */

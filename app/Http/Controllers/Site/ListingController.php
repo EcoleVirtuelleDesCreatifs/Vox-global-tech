@@ -11,12 +11,50 @@ use App\Models\Publication;
 use App\Models\Rubrique;
 use App\Models\Theme;
 use App\Services\Analytics;
+use App\Support\Countries;
 use App\Support\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class ListingController extends Controller
 {
+    /** Titres de rubrique pour Google : le sujet et le continent, au-delà du seul nom de la rubrique. */
+    private const TITLES = [
+        'talents' => 'Talents Tech africains : portraits et parcours', 'innovations' => 'Innovations technologiques en Afrique',
+        'actualites' => 'Actualités Tech en Afrique : IA, télécoms, cybersécurité', 'startups' => 'Startups en Afrique : financements et fintech',
+        'decryptages' => 'Décryptages Tech : analyses et fact-checks', 'campus' => 'Formations et emplois Tech en Afrique',
+    ];
+
+    public function countries(Seo $seo)
+    {
+        $seo->title('La tech africaine, pays par pays')->description('Startups, talents, innovations et politiques numériques : l’actualité tech de chaque pays d’Afrique couvert par '.setting('name').'.');
+        $seo->canonical = route('pays.index');
+        $seo->crumbs([['Accueil', route('home')], ['La tech par pays', route('pays.index')]]);
+
+        return view('site.countries', ['countries' => Countries::covered()]);
+    }
+
+    public function country(string $pays, Seo $seo)
+    {
+        abort_unless(isset(Countries::covered()[$pays]), 404);
+        $articles = Countries::articles($pays)->with(['rubrique', 'author', 'theme', 'cover'])->bestFirst()->paginate(12);
+        abort_if($articles->currentPage() > max(1, $articles->lastPage()), 404);
+        $in = Countries::in($pays);
+        $subjects = Countries::articles($pays)->whereNotNull('theme_id')->with('theme')->get(['id', 'theme_id'])->countBy(fn ($a) => mb_strtolower((string) $a->theme?->name))->sortDesc()->keys()->filter()->take(3)->all();
+        $intro = 'Startups, talents, innovations et politiques numériques '.$in.' : les articles de la rédaction, sourcés et classés par date.'.($subjects ? ' Sujets les plus traités : '.implode(', ', $subjects).'.' : '');
+        $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
+        $seo->title($page.'Tech '.$in.' : startups, innovations, actualités')->description($page.$intro);
+        $seo->canonical = Countries::url($pays).($articles->currentPage() > 1 ? '?page='.$articles->currentPage() : '');
+        if (! isset(Countries::indexable()[$pays])) {
+            $seo->noindex();
+        }
+        $seo->crumbs([['Accueil', route('home')], ['La tech par pays', route('pays.index')], [Countries::name($pays), Countries::url($pays)]]);
+        $seo->add($this->itemList($articles->getCollection(), 'La tech '.$in));
+
+        return view('site.country', ['name' => Countries::name($pays), 'in' => $in, 'intro' => $intro, 'articles' => $articles,
+            'others' => array_slice(array_diff(array_keys(Countries::indexable()), [$pays]), 0, 8)]);
+    }
+
     public function rubrique(Request $r, Rubrique $rubrique, Seo $seo, ?string $sousRubrique = null)
     {
         // Ancienne adresse ?sous=Femmes dans la Tech → /rubrique/talents/femmes-dans-la-tech
@@ -43,7 +81,7 @@ class ListingController extends Controller
             ? Opportunity::when($r->query('opportunite'), fn ($q, $t) => $q->where('type', $t))->orderBy('deadline')->get()
             : collect();
 
-        $title = $rubrique->name.($sub ? ' · '.$sub : '');
+        $title = $sub ? $rubrique->name.' · '.$sub : (self::TITLES[$rubrique->slug] ?? $rubrique->name);
         $page = $articles->currentPage() > 1 ? 'Page '.$articles->currentPage().' · ' : '';
         $seo->title($page.$title)->description($page.($sub ? $sub.' : ' : '').($rubrique->description ?: $rubrique->promise));
         $seo->canonical = ($sub ? $rubrique->subUrl($sub) : $rubrique->url()).($articles->currentPage() > 1 ? '?page='.$articles->currentPage() : '');
@@ -136,7 +174,7 @@ class ListingController extends Controller
         if (mb_strlen($q) >= 2) {
             $articles = $this->searchQuery($q)->when(array_key_exists($type, Article::TYPES), fn ($x) => $x->where('type', $type))->limit(40)->get();
             $like = '%'.$q.'%';
-            $pubs = Publication::where(fn ($w) => $w->where('title', 'like', $like)->orWhere('subtitle', 'like', $like)->orWhere('description', 'like', $like))->get();
+            $pubs = Publication::with('cover')->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('subtitle', 'like', $like)->orWhere('description', 'like', $like))->get();
             if (! $r->user() && ! $r->attributes->get('vox.bot')) {
                 $analytics->logSearch($q, $articles->count() + $pubs->count());
             }

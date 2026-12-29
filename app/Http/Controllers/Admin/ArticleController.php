@@ -80,6 +80,7 @@ class ArticleController extends Controller
     protected function form(Article $a, ?NewsTopic $topic = null)
     {
         return view('admin.articles.form', [
+            'seoIssues' => $a->exists ? app(\App\Services\SeoAudit::class)->issues($a) : null,
             'a' => $a, 'topic' => $topic, 'desk' => $a->exists && $a->topic?->written() ? $a->topic : null, 'rubriques' => Rubrique::orderBy('position')->get(), 'themes' => Theme::orderBy('name')->get(),
             'authors' => Author::orderBy('name')->get(), 'media' => Media::where('type', 'Image')->whereNotNull('path')->latest()->limit(60)->get(),
             'comments' => $a->exists ? $a->comments()->count() : 0,
@@ -167,12 +168,12 @@ class ArticleController extends Controller
         }
 
         $a->fill([
-            'title' => trim($data['title']), 'chapo' => trim($data['chapo']), 'body' => Article::textToBody($data['text']),
+            'title' => trim($data['title']), 'chapo' => trim($data['chapo']), 'body' => Article::textToBody(Article::stripTracking($data['text'])),
             'type' => $data['type'], 'nature' => $data['nature'] ?? null, 'rubrique_id' => $data['rubrique_id'], 'sub' => ($data['sub'] ?? null) ?: null,
             'theme_id' => $data['theme_id'] ?? null, 'region' => $data['region'] ?? null, 'country' => $data['country'] ?? null,
             'author_id' => $data['author_id'] ?? null, 'published_at' => $when,
             'tags' => array_values(array_filter(array_map('trim', explode(',', (string) ($data['tags'] ?? ''))))),
-            'sources' => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($data['sources_text'] ?? ''))))) ?: null,
+            'sources' => array_values(array_filter(array_map('trim', preg_split('/\R/', Article::stripTracking((string) ($data['sources_text'] ?? '')))))) ?: null,
             'seo_title' => ($data['seo_title'] ?? null) ?: null, 'seo_description' => ($data['seo_description'] ?? null) ?: null,
             'is_featured' => $r->boolean('is_featured'), 'is_sponsored' => $r->boolean('is_sponsored'),
             'noindex' => ! $r->boolean('indexable', true), 'event_date' => array_key_exists('event_date', $data) ? ($data['event_date'] ?: null) : $a->event_date,

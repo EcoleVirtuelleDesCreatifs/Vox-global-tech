@@ -15,7 +15,7 @@ class Settings
         'tagline' => 'La voix des talents, des innovations, des technologies et des actualités des small business émergents.',
         'per_page' => 12,
         'maintenance' => false,
-        'seo_title' => 'VOX TECH GLOBAL, la voix des talents qui innovent',
+        'seo_title' => 'VOX TECH GLOBAL : actualité tech et startups en Afrique',
         'seo_description' => 'Le média qui découvre et fait rayonner les talents, startups et innovations technologiques du monde, avec une attention particulière à l’Afrique.',
         'social' => ['facebook' => '', 'instagram' => '', 'linkedin' => '', 'tiktok' => '', 'youtube' => '', 'x' => ''],
         'comments_on' => true,

@@ -23,7 +23,7 @@
 <meta property="og:description" content="{{ $seo->finalDescription() }}">
 <meta property="og:url" content="{{ $seo->canonical ?: url()->current() }}">
 <meta property="og:image" content="{{ $seo->image ?: asset('assets/img/og-default.png') }}">
-<meta property="og:image:type" content="{{ $seo->image && str_ends_with($seo->image, '.jpg') ? 'image/jpeg' : 'image/png' }}">
+<meta property="og:image:type" content="{{ ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp'][strtolower(pathinfo((string) $seo->image, PATHINFO_EXTENSION))] ?? 'image/png' }}">
 <meta property="og:image:width" content="{{ $seo->imageWidth }}"><meta property="og:image:height" content="{{ $seo->imageHeight }}">
 <meta property="og:image:alt" content="{{ $seo->imageAlt ?: $seo->finalTitle() }}">
 @foreach (array_filter($seo->meta) as $k => $v)<meta property="{{ $k }}" content="{{ $v }}">
@@ -119,7 +119,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
       </div>
       <div class="foot-grid five">
         <div><h2>Rubriques</h2>@foreach ($navRubriques as $r)<a href="{{ route('rubrique', $r) }}">{{ $r->name }}</a>@endforeach</div>
-        <div><h2>À découvrir</h2><a href="{{ route('dossiers') }}">Dossiers spéciaux</a><a href="{{ route('bibliotheque') }}">Bibliothèque</a><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('proposer') }}">Proposer un talent</a><a href="{{ route('feed') }}">Flux RSS</a></div>
+        <div><h2>À découvrir</h2><a href="{{ route('pays.index') }}">La tech par pays</a><a href="{{ route('dossiers') }}">Dossiers spéciaux</a><a href="{{ route('bibliotheque') }}">Bibliothèque</a><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('proposer') }}">Proposer un talent</a><a href="{{ route('feed') }}">Flux RSS</a></div>
         <div><h2>Le média</h2><a href="{{ route('apropos') }}">À propos</a><a href="{{ route('charte') }}">Charte éditoriale</a><a href="{{ route('annoncer') }}">Annoncer</a></div>
         <div><h2>Informations</h2><a href="{{ route('contact') }}">Contact</a><a href="{{ route('mentions') }}">Mentions légales</a><a href="{{ route('confidentialite') }}">Politique de confidentialité</a><a href="{{ route('conditions') }}">Conditions d’utilisation</a><a href="{{ route('plan') }}">Plan du site</a></div>
         <div><h2>Suivre VTG</h2>

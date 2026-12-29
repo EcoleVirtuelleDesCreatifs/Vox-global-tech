@@ -121,7 +121,7 @@ class Seo
     public function person(?Author $a): array
     {
         if (! $a || $a->slug === 'redaction-vox-tech-global') {
-            return ['@type' => 'Organization', '@id' => $this->siteUrl().'/#organization', 'name' => setting('name')];
+            return ['@type' => 'Organization', '@id' => $this->siteUrl().'/#organization', 'name' => setting('name'), 'url' => $a?->url() ?: route('apropos')];
         }
 
         return array_filter([
@@ -178,7 +178,7 @@ class Seo
             'timeRequired' => 'PT'.$a->read_time.'M',
             'inLanguage' => 'fr-FR',
             'isAccessibleForFree' => true,
-            'citation' => $a->sources ?: null,
+            'citation' => array_map(fn ($s) => $s['url'] ? ['@type' => 'CreativeWork', 'name' => $s['name'], 'url' => $s['url']] : $s['name'], $a->sourceList()) ?: null,
             'speakable' => ['@type' => 'SpeakableSpecification', 'cssSelector' => ['h1', '.ap-chapo', '.verdict p']],
         ]);
         $this->add($node);
@@ -211,12 +211,18 @@ class Seo
     public function publication(Publication $p): static
     {
         $this->title($p->title);
-        $this->description($p->description);
+        $this->description($p->plainDescription() ?: $p->subtitle);
+        if ($p->cover) {
+            $this->image = url($p->cover->url());
+            $this->imageWidth = $p->cover->width ?: 900;
+            $this->imageHeight = $p->cover->height ?: 1200;
+            $this->imageAlt = $p->cover->alt;
+        }
         $this->canonical = $p->url();
         $type = $p->type === 'Magazine' ? 'PublicationIssue' : ($p->type === 'Rapport' ? 'Report' : 'Book');
         $this->add(array_filter([
             '@type' => $type, '@id' => $p->url().'#pub', 'name' => $p->title, 'alternativeHeadline' => $p->subtitle,
-            'description' => $p->description, 'url' => $p->url(), 'numberOfPages' => $p->pages ?: null,
+            'description' => $p->plainDescription() ?: null, 'image' => $this->image, 'url' => $p->url(), 'numberOfPages' => $p->pages ?: null,
             'datePublished' => optional($p->published_on)->toDateString(), 'inLanguage' => 'fr',
             'publisher' => ['@id' => $this->siteUrl().'/#organization'], 'bookFormat' => $type === 'Book' ? 'https://schema.org/EBook' : null,
             'offers' => ['@type' => 'Offer', 'price' => $p->price, 'priceCurrency' => 'XOF', 'availability' => 'https://schema.org/InStock', 'url' => $p->url()],

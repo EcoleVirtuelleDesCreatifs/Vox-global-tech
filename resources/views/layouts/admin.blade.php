@@ -25,6 +25,7 @@
       <span class="nav-grp">Contenus</span>
       @can('edit-others')<a href="{{ route('admin.desk') }}" class="{{ $is('admin.desk*') }}">{!! svg_icon('ai') !!}Desk VOX</a>@endcan
       <a href="{{ route('admin.articles') }}" class="{{ $is('admin.articles*') }}">{!! svg_icon('doc') !!}Articles</a>
+      @can('edit-others')<a href="{{ route('admin.seo') }}" class="{{ $is('admin.seo*') }}">{!! svg_icon('search') !!}Référencement</a>@endcan
       <a href="{{ route('admin.calendar') }}" class="{{ $is('admin.calendar') }}">{!! svg_icon('cal') !!}Calendrier éditorial</a>
       @can('moderate')<a href="{{ route('admin.comments') }}" class="{{ $is('admin.comments*') }}">{!! svg_icon('chat') !!}Commentaires @if ($pendingComments)<span class="badge-n">{{ $pendingComments }}</span>@endif</a>@endcan
       <a href="{{ route('admin.media') }}" class="{{ $is('admin.media*') }}">{!! svg_icon('img') !!}Médiathèque</a>
