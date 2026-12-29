@@ -24,7 +24,7 @@
   <p>Le site utilise deux cookies techniques indispensables : l’un maintient votre session, l’autre protège les formulaires. Votre choix d’affichage clair ou sombre est gardé dans votre navigateur. Aucun de ces éléments ne sert à la publicité.</p>
   <h2>Qui accède aux données</h2>
   <p>Seuls les membres habilités de la rédaction y accèdent. Notre hébergeur, dont les coordonnées figurent dans les <a href="{{ route('mentions') }}">mentions légales</a>, les stocke pour notre compte. Il est établi en France : vos données peuvent donc être traitées hors de Côte d’Ivoire.</p>
-  <p>Si vous achetez une publication en ligne, votre nom, votre e-mail, votre pays et votre téléphone sont transmis à Chariow (Axa Zara LLC, États-Unis), qui encaisse le paiement et vous donne accès au fichier. Le site conserve la trace de la commande, jamais vos données bancaires.</p>
+  <p>Si vous achetez une publication en ligne, votre nom, votre e-mail, votre pays et votre téléphone sont transmis au service qui encaisse le paiement : XPaye (Paiement Pro SA, Côte d’Ivoire) ou Chariow (Axa Zara LLC, États-Unis), selon le guichet indiqué au moment de l’achat. Votre adresse, demandée pour un livre imprimé, reste chez nous. Le site conserve la trace de la commande, jamais vos données bancaires.</p>
   <p>Les boutons de partage (Facebook, LinkedIn, WhatsApp, X) sont de simples liens. Ils ne transmettent rien tant que vous ne cliquez pas.</p>
   <h2>Sécurité</h2>
   <p>Les échanges avec le site sont chiffrés (HTTPS), les mots de passe de l’équipe sont stockés sous forme chiffrée irréversible et les accès sont limités selon le rôle de chacun.</p>

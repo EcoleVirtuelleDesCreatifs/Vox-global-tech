@@ -249,13 +249,10 @@ Schedule::command('vox:prune')->dailyAt('03:15');
 Schedule::command('queue:prune-failed --hours=168')->daily();
 Schedule::command('auth:clear-resets invitations')->everyFifteenMinutes();
 
-Artisan::command('vox:ventes', function (\App\Services\Chariow $chariow) {
-    if (! \App\Services\Chariow::key()) {
-        return $this->info('Guichet non connecté.');
-    }
+Artisan::command('vox:ventes', function () {
     $open = \App\Models\Order::where('status', 'en attente');
     foreach ((clone $open)->whereNotNull('sale_id')->whereBetween('created_at', [now()->subDays(3), now()->subMinutes(3)])->oldest('updated_at')->limit(30)->get() as $o) {
-        $chariow->sync($o);
+        $o->sync();
         $o->touch(); // les suivantes passent au prochain tour
     }
     (clone $open)->where('created_at', '<', now()->subDays(3))->update(['status' => 'abandonnée']);

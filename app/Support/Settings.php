@@ -38,6 +38,9 @@ class Settings
         'notify_comments' => true,
         'notify_forms' => true,
         'weekly_report' => true,
+        'xpaye_on' => false,         // guichet XPaye : Mobile Money et carte
+        'xpaye_key' => '',           // clé secrète, chiffrée ; son préfixe choisit test ou réel
+        'xpaye_secret' => '',        // secret des notifications, chiffré
         'chariow_on' => false,       // guichet de paiement de la bibliothèque
         'chariow_key' => '',         // clé API, chiffrée
         'chariow_secret' => '',      // secret des notifications de vente, chiffré

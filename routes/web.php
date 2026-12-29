@@ -87,12 +87,14 @@ Route::middleware('throttle:forms')->controller(Site\FormController::class)->gro
     Route::post('/contact', 'contact')->name('contact.store');
     Route::post('/publication/{publication}/obtenir', 'publication')->name('publication.get');
 });
-// Guichet de paiement Chariow
+// Guichets de paiement XPaye et Chariow
 Route::controller(Site\PaymentController::class)->group(function () {
     Route::post('/publication/{publication}/acheter', 'start')->middleware('throttle:forms')->name('payment.start');
     Route::get('/paiement/{order}', 'show')->name('payment');
     Route::get('/paiement/{order}/retour', 'back')->name('payment.back');
     Route::get('/paiement/{order}/etat', 'state')->middleware('throttle:60,1')->name('payment.state');
+    Route::get('/paiement/{order}/fichier', 'file')->middleware('throttle:20,1')->name('payment.file');
+    Route::post('/webhooks/xpaye', 'xpaye')->middleware('throttle:120,1')->name('payment.webhook.xpaye');
     Route::post('/webhooks/chariow', 'webhook')->middleware('throttle:120,1')->name('payment.webhook');
 });
 Route::get('/newsletter/confirmer/{token}', [Site\FormController::class, 'confirm'])->name('newsletter.confirm');
@@ -188,7 +190,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/ventes', 'index')->name('sales');
             Route::put('/ventes/reglages', 'settings')->middleware(['can:settings', 'throttle:10,1'])->name('sales.settings');
             Route::delete('/ventes/reglages', 'forget')->middleware('can:settings')->name('sales.forget');
+            Route::put('/ventes/xpaye', 'xpaye')->middleware(['can:settings', 'throttle:10,1'])->name('sales.xpaye');
+            Route::post('/ventes/xpaye/notifications', 'xpayeWebhook')->middleware(['can:settings', 'throttle:5,1'])->name('sales.xpaye.webhook');
+            Route::delete('/ventes/xpaye', 'xpayeForget')->middleware('can:settings')->name('sales.xpaye.forget');
             Route::post('/ventes/{order}/verifier', 'sync')->name('sales.sync');
+            Route::post('/ventes/{order}/envoyee', 'sent')->name('sales.sent');
         });
         Route::middleware('can:library')->controller(Admin\LibraryController::class)->group(function () {
             Route::get('/bibliotheque', 'index')->name('library');

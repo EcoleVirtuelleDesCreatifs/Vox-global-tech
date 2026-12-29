@@ -30,6 +30,7 @@ class LibraryController extends Controller
             'pages' => 'nullable|integer|min:0|max:5000', 'price' => 'nullable|integer|min:0', 'color' => 'required|in:ink,red,stone',
             'description' => 'nullable|string|max:20000', 'published_on' => 'nullable|date', 'toc' => 'nullable|string|max:2000',
             'file' => 'nullable|file|max:51200|mimes:pdf,epub,zip',
+            'delivery' => 'nullable|in:fichier,imprime,choix',
             'cover_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240', 'remove_cover' => 'nullable|boolean', 'chariow_product' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9_-]+$/']];
     }
 
@@ -83,7 +84,8 @@ class LibraryController extends Controller
     protected function fill(Publication $p, array $d, Request $r): void
     {
         $this->checkSale($d['chariow_product'] ?? null, (int) ($d['price'] ?? 0));
-        $p->fill(collect($d)->except(['file', 'toc', 'cover_file', 'remove_cover'])->all());
+        $p->fill(collect($d)->except(['file', 'toc', 'cover_file', 'remove_cover', 'delivery'])->all());
+        $p->delivery = $d['delivery'] ?? $p->delivery ?? 'fichier';
         $p->pages = $d['pages'] ?? 0; $p->price = $d['price'] ?? 0;
         $p->published_on = $d['published_on'] ?? now();
         $p->format = $r->hasFile('file') ? strtoupper($r->file('file')->getClientOriginalExtension()) : ($p->format ?: 'PDF');

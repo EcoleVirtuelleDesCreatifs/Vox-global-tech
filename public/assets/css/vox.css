@@ -368,3 +368,7 @@ a.chip { text-decoration: none; }
 .pay-head { display: flex; justify-content: space-between; align-items: end; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
 .pay-frame { display: block; width: 100%; height: 820px; border: 1px solid var(--line); border-radius: 14px; background: #fff; } .pay-alt { margin: 1rem 0 .4rem; } .pay-alt a { text-decoration: underline; }
 .pay-end { display: grid; gap: 1rem; justify-items: start; padding-block: 1.5rem; } .pay-end a:not(.btn) { text-decoration: underline; }
+
+.pay-test { background: var(--surface-2); border-left: 3px solid var(--red); border-radius: 8px; padding: .8rem 1rem; margin: 0 0 1rem; }
+.pay-pick { border: 0; padding: 0; margin: 0; display: grid; gap: .4rem; } .pay-pick label { display: flex; align-items: center; gap: .6rem; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; cursor: pointer; } .pay-pick label:has(input:checked) { border-color: var(--ink); }
+.pay-ship { display: none; } form:has(input[name="format"][value="imprime"]:checked) .pay-ship { display: block; }
