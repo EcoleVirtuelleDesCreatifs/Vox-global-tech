@@ -139,4 +139,12 @@ class ComptesEtNotificationsTest extends TestCase
         }
         $this->assertCount(2, User::where('name', 'Awa Traoré')->pluck('author_id')->filter()->unique());
     }
+
+    public function test_aucune_page_avec_session_n_est_gardee_par_le_cache_de_l_hebergeur(): void
+    {
+        foreach (['/', '/contact', '/proposer'] as $page) {
+            $r = $this->get($page)->assertOk()->assertHeader('X-Accel-Expires', '0');
+            $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'), $page);
+        }
+    }
 }

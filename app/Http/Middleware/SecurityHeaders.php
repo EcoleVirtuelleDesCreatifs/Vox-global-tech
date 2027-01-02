@@ -25,6 +25,12 @@ class SecurityHeaders
             $h->set('X-Robots-Tag', 'noindex, nofollow');
             $h->set('Cache-Control', 'no-store, private');
         }
+        // Le cache de l'hébergeur gardait l'accueil malgré « private », cookies de session compris :
+        // les visiteurs suivants partageaient la même session et voyaient une page périmée.
+        if (str_contains((string) $h->get('Content-Type', 'text/html'), 'text/html')) {
+            $h->set('Cache-Control', 'no-store, private');
+            $h->set('X-Accel-Expires', '0');
+        }
 
         return $response;
     }
