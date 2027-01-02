@@ -79,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.admin', function ($view) {
             $pending = Comment::where('status', 'en attente')->count();
             $newSubs = Submission::where('status', 'Nouvelle')->count();
-            $unread = Lead::whereNull('read_at')->count();
+            $unread = Lead::visibleTo(auth()->user())->whereNull('read_at')->count();
             $sched = \App\Models\Article::where('status', 'programmé')->where('published_at', '>', now())->count();
             $expired = Campaign::where('active', true)->whereDate('ends_on', '<', now())->count();
             $notifs = array_values(array_filter([

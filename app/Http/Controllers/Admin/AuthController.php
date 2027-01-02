@@ -101,6 +101,7 @@ class AuthController extends Controller
 
         $status = Password::broker(User::passwordBroker(User::where('email', $r->input('email'))->first()))->reset($r->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
             $user->forceFill(['password' => $password, 'remember_token' => Str::random(60), 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+            $user->closeSessions();
             event(new PasswordReset($user));
         });
         if ($status !== Password::PASSWORD_RESET) {

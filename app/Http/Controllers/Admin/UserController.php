@@ -104,8 +104,9 @@ class UserController extends Controller
             'password' => ['nullable', 'confirmed', PasswordRule::min(8)->letters()->numbers(), \App\Support\LeakedPassword::rule()]],
             ['current_password.current_password' => 'Mot de passe actuel incorrect.', 'password.confirmed' => 'La confirmation ne correspond pas.', 'password.min' => '8 caractères minimum.']);
         $u->fill(['name' => $d['name'], 'email' => $d['email']]);
-        if (! empty($d['password'])) $u->password = $d['password'];
+        if (! empty($d['password'])) $u->forceFill(['password' => $d['password'], 'remember_token' => Str::random(60)]);
         $u->save();
+        if (! empty($d['password'])) $u->closeSessions($r->session()->getId());
         if ($u->author) {
             $u->author->update(['bio' => $d['bio'] ?? $u->author->bio, 'name' => $d['name'],
                 'same_as' => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($d['same_as'] ?? '')))))]);

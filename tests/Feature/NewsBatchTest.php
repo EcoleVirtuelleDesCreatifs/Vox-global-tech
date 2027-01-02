@@ -46,7 +46,7 @@ class NewsBatchTest extends TestCase
         $added = Article::with('rubrique')->latest('id')->take(288)->get();
         foreach ($added->groupBy('rubrique.slug') as $group) $this->assertCount(48, $group);
         $this->assertCount(6, $added->groupBy('rubrique.slug'));
-        $this->assertTrue($added->every(fn ($a) => $a->isLive() && $a->published_at->year === 2026 && $a->wordCount() >= 150));
+        $this->assertTrue($added->every(fn ($a) => $a->isLive() && $a->published_at->isToday() && $a->wordCount() >= 150));
         $this->get($added->first()->url())->assertOk();
         $this->seed(NewsExpansionSeeder::class);
         $this->assertSame($before + 288, Article::count());

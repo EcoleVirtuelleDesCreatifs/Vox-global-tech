@@ -12,16 +12,16 @@
   @forelse ($subs as $s)
   <article class="panel msg {{ $s->status === 'Nouvelle' ? 'unread' : '' }}">
     <div class="msg-head"><div><h2>{{ $s->project }} <span class="meta fw-normal">· {{ $s->kind }}</span></h2><p class="meta mb-0">{{ $s->name }} · <a href="mailto:{{ $s->email }}">{{ $s->email }}</a>@if ($s->country) · {{ $s->country }}@endif @if ($s->category) · {{ $s->category }}@endif · {{ $s->created_at?->format('d/m/Y H:i') }}</p></div>
-      <form method="POST" action="{{ route('admin.inbox.status', $s) }}" class="d-flex gap-2 align-items-center" data-autosubmit>@csrf
+      @can('edit-others')<form method="POST" action="{{ route('admin.inbox.status', $s) }}" class="d-flex gap-2 align-items-center" data-autosubmit>@csrf
         <label class="visually-hidden" for="ss-{{ $s->id }}">Statut</label>
         <select id="ss-{{ $s->id }}" name="status" class="form-select form-select-sm w-auto">@foreach (\App\Models\Submission::STATUSES as $st)<option @selected($s->status === $st)>{{ $st }}</option>@endforeach</select>
         <input type="hidden" name="notify" value="1"><noscript><button class="mini-btn" type="submit">OK</button></noscript>
-      </form></div>
+      </form>@else<span class="status draft">{{ $s->status }}</span>@endcan</div>
     <p class="mb-2" style="white-space:pre-line">{{ $s->description }}</p>
     <div class="d-flex flex-wrap gap-1">
       <a class="mini-btn" href="mailto:{{ $s->email }}?subject={{ rawurlencode('Votre proposition : '.$s->project) }}">Répondre par e-mail</a>
       @can('draft')<a class="mini-btn" href="{{ route('admin.articles.create', ['titre' => $s->project]) }}">Créer un article</a>@endcan
-      <form method="POST" action="{{ route('admin.inbox.submission.destroy', $s) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer la proposition « {{ $s->project }} » ?">Supprimer</button></form>
+      @can('edit-others')<form method="POST" action="{{ route('admin.inbox.submission.destroy', $s) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer la proposition « {{ $s->project }} » ?">Supprimer</button></form>@endcan
     </div>
   </article>
   @empty
@@ -40,7 +40,7 @@
     <div class="d-flex flex-wrap gap-1">
       <a class="mini-btn" href="mailto:{{ $l->email }}?subject={{ rawurlencode('Re : '.($l->subject ?: $l->kind)) }}">Répondre</a>
       <form method="POST" action="{{ route('admin.inbox.read', $l) }}" class="inline-form">@csrf<button class="mini-btn" type="submit">{{ $l->read_at ? 'Marquer non lu' : 'Marquer comme lu' }}</button></form>
-      <form method="POST" action="{{ route('admin.inbox.lead.destroy', $l) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer ce message ?">Supprimer</button></form>
+      @can($l->kind === 'Annonceur' ? 'ads' : 'edit-others')<form method="POST" action="{{ route('admin.inbox.lead.destroy', $l) }}" class="inline-form">@csrf @method('DELETE')<button class="mini-btn danger" type="submit" data-confirm="Supprimer ce message ?">Supprimer</button></form>@endcan
     </div>
   </article>
   @empty

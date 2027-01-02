@@ -74,9 +74,7 @@ Artisan::command('vox:mot-de-passe', function () {
         return 1;
     }
     $user->forceFill(['password' => $password, 'remember_token' => \Illuminate\Support\Str::random(60)])->save();
-    if (config('session.driver') === 'database') {
-        \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-    }
+    $user->closeSessions();
     $this->info('Mot de passe changé pour '.$email.'. Toutes ses sessions ouvertes sont fermées.');
 
     return 0;
@@ -236,8 +234,9 @@ Artisan::command('vox:rediger {sujet? : Numéro du sujet, sinon tous}', function
 */
 // Témoin lu par Admin › Diagnostic pour savoir si le cron fonctionne
 Schedule::call(fn () => Cache::put('vox.scheduler.heartbeat', now()->toIso8601String(), now()->addDay()))->everyMinute()->name('vox-heartbeat');
-Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping()->runInBackground();
-Schedule::command('vox:publish-scheduled')->everyMinute()->withoutOverlapping();
+// Verrou de 35 minutes (une newsletter en prend 30 au plus) : si l'hébergeur coupe le processus, les e-mails repartent sans attendre 24 h
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping(35)->runInBackground();
+Schedule::command('vox:publish-scheduled')->everyMinute()->withoutOverlapping(10);
 Schedule::command('vox:campaigns')->dailyAt('07:30');
 Schedule::command('vox:weekly-report')->weeklyOn(1, '08:00');
 // Desk VOX : lecture des sources chaque heure, éditions aux heures choisies, et préparation demandée depuis l'admin
@@ -265,7 +264,7 @@ Artisan::command('vox:images', function () {
     $disk = \Illuminate\Support\Facades\Storage::disk('public');
     $backup = \Illuminate\Support\Facades\Storage::disk('local');
     $before = $after = $n = 0;
-    foreach (\App\Models\Media::where('type', 'Image')->get() as $m) {
+    foreach (\App\Models\Media::where('type', 'Image')->whereNotNull('path')->get() as $m) {
         foreach (array_unique(array_filter([$m->path, ...array_values($m->variants ?? [])])) as $file) {
             $copy = 'images-originales/'.$file;
             if (! preg_match('/\.(webp|jpe?g)$/i', $file) || ! $disk->exists($file) || $disk->size($file) <= 100 * 1024 || $backup->exists($copy)) continue;

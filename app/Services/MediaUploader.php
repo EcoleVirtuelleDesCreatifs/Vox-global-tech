@@ -44,6 +44,18 @@ class MediaUploader
         }
     }
 
+    /** Les téléphones enregistrent la photo couchée, avec la consigne de la tourner : elle se perd à la conversion. */
+    private static function upright(\GdImage $im, string $path): \GdImage
+    {
+        $turn = function_exists('exif_read_data') ? (int) ((@exif_read_data($path) ?: [])['Orientation'] ?? 1) : 1;
+        if (in_array($turn, [2, 4, 5, 7], true)) {
+            imageflip($im, $turn === 4 ? IMG_FLIP_VERTICAL : IMG_FLIP_HORIZONTAL);
+        }
+        $angle = [3 => 180, 5 => 90, 6 => 270, 7 => 270, 8 => 90][$turn] ?? 0;
+
+        return $angle ? (imagerotate($im, $angle, 0) ?: $im) : $im;
+    }
+
     public function store(UploadedFile $file, ?User $user = null, ?string $alt = null): Media
     {
         $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension());
@@ -54,6 +66,9 @@ class MediaUploader
         $variants = [];
 
         if ($isImage && function_exists('imagecreatefromstring') && self::fitsInMemory($file->getRealPath()) && ($src = @imagecreatefromstring(file_get_contents($file->getRealPath())))) {
+            imagepalettetotruecolor($src); // le WebP refuse les images à palette (logos PNG, GIF)
+            $src = self::upright($src, $file->getRealPath());
+            imagealphablending($src, false); imagesavealpha($src, true);
             [$w, $h] = [imagesx($src), imagesy($src)];
             $max = 1600; // plus grande largeur affichée sur le site
             if (max($w, $h) > $max) {

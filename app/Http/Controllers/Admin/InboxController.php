@@ -9,6 +9,7 @@ use App\Models\Lead;
 use App\Models\Submission;
 use App\Services\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class InboxController extends Controller
@@ -17,14 +18,15 @@ class InboxController extends Controller
     {
         $tab = $r->query('onglet') === 'messages' ? 'messages' : 'talents';
         $user = $r->user();
-        $leads = Lead::when(! $user->canDo('ads'), fn ($q) => $q->where('kind', '!=', 'Annonceur'))->latest()->paginate(30, ['*'], 'p')->withQueryString();
+        $leads = Lead::visibleTo($user)->latest()->paginate(30, ['*'], 'p')->withQueryString();
 
         return view('admin.inbox', ['tab' => $tab, 'subs' => Submission::latest()->paginate(30)->withQueryString(), 'leads' => $leads,
-            'subsCount' => Submission::count(), 'leadsCount' => Lead::count(), 'unread' => Lead::whereNull('read_at')->count()]);
+            'subsCount' => Submission::count(), 'leadsCount' => $leads->total(), 'unread' => Lead::visibleTo($user)->whereNull('read_at')->count()]);
     }
 
     public function status(Request $r, Submission $submission)
     {
+        Gate::authorize('edit-others'); // le proposant reçoit la décision par e-mail
         $d = $r->validate(['status' => ['required', Rule::in(Submission::STATUSES)]]);
         $old = $submission->status;
         $submission->update($d);
@@ -43,6 +45,7 @@ class InboxController extends Controller
 
     public function read(Lead $lead)
     {
+        abort_unless(Lead::visibleTo(auth()->user())->whereKey($lead->id)->exists(), 403);
         $lead->update(['read_at' => $lead->read_at ? null : now()]);
 
         return back()->with('ok', $lead->read_at ? 'Message marqué comme lu.' : 'Message marqué comme non lu.');
@@ -50,6 +53,7 @@ class InboxController extends Controller
 
     public function destroyLead(Lead $lead)
     {
+        abort_unless(auth()->user()->canDo($lead->kind === 'Annonceur' ? 'ads' : 'edit-others'), 403);
         $lead->delete();
         ActivityLog::record('a supprimé un message de '.$lead->name);
 
@@ -58,6 +62,7 @@ class InboxController extends Controller
 
     public function destroySubmission(Submission $submission)
     {
+        Gate::authorize('edit-others');
         $submission->delete();
         ActivityLog::record('a supprimé la proposition « '.$submission->project.' »');
 

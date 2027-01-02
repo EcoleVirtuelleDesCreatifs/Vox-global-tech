@@ -78,7 +78,7 @@ class SeoController extends Controller
             case 'articles':
                 Article::indexable()->with('cover')->latestFirst()->select(['id', 'slug', 'updated_at', 'published_at', 'title', 'cover_id'])->chunk(500, function ($chunk) use (&$urls) {
                     foreach ($chunk as $a) {
-                        $urls[] = [$a->url(), $a->updated_at ?? $a->published_at, 'weekly', '0.8', $a->cover?->url() ?: route('og.article', $a), $a->title];
+                        $urls[] = [$a->url(), max($a->updated_at, $a->published_at), 'weekly', '0.8', $a->cover?->url() ?: route('og.article', $a), $a->title];
                     }
                 });
                 break;

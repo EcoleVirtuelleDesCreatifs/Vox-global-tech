@@ -147,9 +147,10 @@ class ArticleController extends Controller
         $now = $r->input('action') === 'publish_now'; // sans attendre la date prévue
         $publish = $now || $r->input('action') === 'publish';
         $unpublish = $r->input('action') === 'unpublish';
-        if (($publish || $a->isLive()) && ! $user->canDo('publish')) {
+        if (! $user->canDo('publish')) {
             $publish = false;
-            if ($a->isLive()) abort(403, 'Vous ne pouvez pas modifier un article publié.');
+            // Un article programmé aussi : changer sa date suffirait à le mettre en ligne
+            abort_if($a->exists && $a->status !== 'brouillon', 403, 'Vous ne pouvez pas modifier un article publié ou programmé.');
         }
         $wasLive = $a->exists && $a->isLive();
         $topic = $a->exists ? $a->topic : null;
@@ -278,6 +279,12 @@ class ArticleController extends Controller
         $need = ['publish' => 'publish', 'unpublish' => 'publish', 'delete' => 'edit-others', 'feature' => 'edit-others', 'unfeature' => 'edit-others'][$data['do']];
         abort_unless($user->canDo($need), 403);
         $items = Article::with('topic')->whereIn('id', $data['ids'])->get();
+        if (! $user->canDo('edit-others')) { // un journaliste n'agit que sur ses propres articles
+            $items = $items->filter(fn ($a) => $this->isOwn($a))->values();
+        }
+        if ($items->isEmpty()) {
+            return back()->with('err', 'Aucun article modifié : vous ne pouvez agir que sur vos propres articles.');
+        }
         if ($data['do'] === 'publish' && $items->contains(fn ($a) => $a->topic?->needsReview())) {
             return back()->with('err', 'Aucun article publié : la sélection contient un brouillon du Desk VOX à relire. Ouvrez-le pour valider la relecture.');
         }
@@ -291,16 +298,17 @@ class ArticleController extends Controller
             };
         }
         SiteCache::flush();
-        $label = ['publish' => 'publié', 'unpublish' => 'repassé en brouillon', 'delete' => 'supprimé', 'feature' => 'mis à la une', 'unfeature' => 'retiré de la une'][$data['do']];
+        $label = ['publish' => 'publié(s)', 'unpublish' => 'repassé(s) en brouillon', 'delete' => 'supprimé(s)', 'feature' => 'mis à la une', 'unfeature' => 'retiré(s) de la une'][$data['do']];
         self::quietly(fn () => ActivityLog::record('a '.$label.' '.$items->count().' article(s)'));
-        if ($data['do'] === 'publish') app(IndexNow::class)->submit($items->map->url()->all());
+        if ($data['do'] === 'publish') app(IndexNow::class)->submit($items->where('noindex', false)->map->url()->values()->all());
 
-        return back()->with('ok', $items->count().' article(s) '.$label.(($items->count() > 1) ? 's' : '').'.');
+        return back()->with('ok', $items->count().' article(s) '.$label.'.');
     }
 
     public function destroy(Article $article)
     {
         abort_unless(auth()->user()->canDo('edit-others') || $this->isOwn($article), 403);
+        abort_if($article->status !== 'brouillon' && ! auth()->user()->canDo('publish'), 403, 'Vous ne pouvez pas supprimer un article publié ou programmé.');
         $title = $article->title;
         $article->delete();
         SiteCache::flush();

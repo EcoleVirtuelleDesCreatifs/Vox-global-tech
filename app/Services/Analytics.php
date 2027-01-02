@@ -86,7 +86,8 @@ class Analytics
     protected function match(string $host, array $needles): bool
     {
         foreach ($needles as $n) {
-            if (str_contains($host, $n)) {
+            // « t.co » ne doit pas reconnaître « medianet.com », ni « x.com » « netflix.com »
+            if (preg_match('/(^|\.)'.preg_quote($n, '/').(str_ends_with($n, '.') ? '' : '$').'/', $host)) {
                 return true;
             }
         }
