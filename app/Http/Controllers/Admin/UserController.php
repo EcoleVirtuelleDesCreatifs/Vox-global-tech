@@ -44,7 +44,10 @@ class UserController extends Controller
             'author' => 'nullable|boolean'], ['email.unique' => 'Un compte existe déjà avec cette adresse.']);
         $authorId = null;
         if ($r->boolean('author') && in_array($d['role'], ['Administrateur', 'Rédacteur en chef', 'Journaliste', 'Contributeur'], true)) {
-            $authorId = Author::firstOrCreate(['slug' => Str::slug($d['name'])], ['name' => $d['name'], 'role' => $d['role'], 'bio' => ''])->id;
+            // Homonyme d'un collègue : sa fiche, donc ses articles, ne sont pas partagées
+            $slug = $base = Str::slug($d['name']) ?: 'auteur';
+            for ($i = 2; User::whereHas('author', fn ($q) => $q->where('slug', $slug))->exists(); $i++) $slug = $base.'-'.$i;
+            $authorId = Author::firstOrCreate(['slug' => $slug], ['name' => $d['name'], 'role' => $d['role'], 'bio' => ''])->id;
         }
         $u = User::create($d + ['password' => Str::random(40), 'active' => true, 'author_id' => $authorId]);
         $status = $this->sendLink($u);
@@ -62,6 +65,7 @@ class UserController extends Controller
             return back()->with('err', 'Vous ne pouvez pas retirer vos propres droits d’administrateur.');
         }
         if ($r->boolean('resend')) {
+            if (! $user->active) return back()->with('err', 'Ce compte est désactivé : réactivez-le avant d’envoyer un lien.');
             return match ($this->sendLink($user)) {
                 Password::RESET_LINK_SENT => back()->with('ok', 'Nouveau lien envoyé à '.$user->email.'.'),
                 Password::RESET_THROTTLED => back()->with('err', 'Un lien vient déjà d’être envoyé à '.$user->email.'. Patientez une minute.'),
@@ -100,12 +104,13 @@ class UserController extends Controller
         $u = $r->user();
         $d = $r->validate(['name' => 'required|string|max:100', 'email' => ['required', 'email', Rule::unique('users')->ignore($u->id)],
             'bio' => 'nullable|string|max:600', 'same_as' => 'nullable|string|max:800',
-            'current_password' => 'nullable|required_with:password|current_password',
+            'current_password' => [Rule::requiredIf(fn () => $r->filled('password') || mb_strtolower((string) $r->input('email')) !== mb_strtolower($u->email)), 'nullable', 'current_password'],
             'password' => ['nullable', 'confirmed', PasswordRule::min(8)->letters()->numbers(), \App\Support\LeakedPassword::rule()]],
-            ['current_password.current_password' => 'Mot de passe actuel incorrect.', 'password.confirmed' => 'La confirmation ne correspond pas.', 'password.min' => '8 caractères minimum.']);
+            ['current_password.required' => 'Saisissez votre mot de passe actuel pour changer d’adresse e-mail ou de mot de passe.', 'current_password.current_password' => 'Mot de passe actuel incorrect.', 'password.confirmed' => 'La confirmation ne correspond pas.', 'password.min' => '8 caractères minimum.']);
         $u->fill(['name' => $d['name'], 'email' => $d['email']]);
-        if (! empty($d['password'])) $u->password = $d['password'];
+        if (! empty($d['password'])) $u->forceFill(['password' => $d['password'], 'remember_token' => Str::random(60)]);
         $u->save();
+        if (! empty($d['password'])) $u->closeSessions($r->session()->getId());
         if ($u->author) {
             $u->author->update(['bio' => $d['bio'] ?? $u->author->bio, 'name' => $d['name'],
                 'same_as' => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($d['same_as'] ?? '')))))]);

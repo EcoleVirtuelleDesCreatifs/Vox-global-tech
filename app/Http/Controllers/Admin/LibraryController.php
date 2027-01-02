@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Order;
 use App\Models\Publication;
 use App\Services\Chariow;
 use App\Services\MediaUploader;
@@ -96,13 +97,20 @@ class LibraryController extends Controller
             $p->cover_id = null; // l'image reste dans la médiathèque
         }
         if ($r->hasFile('file')) {
+            $new = $r->file('file')->store('publications', 'local');
+            if (! $new) { // l'ancien fichier n'est retiré qu'une fois le nouveau bien enregistré
+                throw ValidationException::withMessages(['file' => 'Le fichier n’a pas pu être enregistré : l’espace du serveur est plein ou protégé.']);
+            }
             if ($p->file_path) Storage::disk('local')->delete($p->file_path);
-            $p->file_path = $r->file('file')->store('publications', 'local');
+            $p->file_path = $new;
         }
     }
 
     public function destroy(Publication $publication)
     {
+        if (Order::where('publication_id', $publication->id)->where('status', 'payée')->where('test', false)->where('provider', 'xpaye')->where('format', 'fichier')->exists()) {
+            return back()->with('err', 'Cette publication a été vendue : la supprimer priverait ses acheteurs de leur fichier.');
+        }
         if ($publication->file_path) Storage::disk('local')->delete($publication->file_path);
         $publication->delete();
         SiteCache::flush();

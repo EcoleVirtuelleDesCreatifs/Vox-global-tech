@@ -174,7 +174,7 @@ class ListingController extends Controller
         if (mb_strlen($q) >= 2) {
             $articles = $this->searchQuery($q)->when(array_key_exists($type, Article::TYPES), fn ($x) => $x->where('type', $type))->limit(40)->get();
             $like = '%'.$q.'%';
-            $pubs = Publication::with('cover')->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('subtitle', 'like', $like)->orWhere('description', 'like', $like))->get();
+            $pubs = ! self::terms($q) ? $pubs : Publication::with('cover')->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('subtitle', 'like', $like)->orWhere('description', 'like', $like))->get();
             if (! $r->user() && ! $r->attributes->get('vox.bot')) {
                 $analytics->logSearch($q, $articles->count() + $pubs->count());
             }
@@ -199,12 +199,19 @@ class ListingController extends Controller
         return response()->json(['results' => $items, 'all' => route('recherche', ['q' => $q])]);
     }
 
+    /** Mots utiles d'une recherche, sans les jokers de la base de données. @return string[] */
+    private static function terms(string $q): array
+    {
+        return array_values(array_filter(preg_split('/[\s%_\\\\]+/u', Str::lower($q)) ?: [], fn ($t) => mb_strlen($t) >= 2));
+    }
+
     /** Recherche plein texte insensible aux accents (titre, chapo, mots-clés, pays, auteur, rubrique, thématique). */
     protected function searchQuery(string $q)
     {
-        $terms = array_filter(preg_split('/\s+/u', Str::lower($q)), fn ($t) => mb_strlen($t) >= 2);
+        $terms = self::terms($q);
 
         return Article::published()->with(['rubrique', 'author', 'theme', 'cover'])
+            ->when(! $terms, fn ($w) => $w->whereRaw('1 = 0')) // rien à chercher : aucun résultat, et non tout le site
             ->where(function ($w) use ($terms) {
                 foreach ($terms as $t) {
                     $like = '%'.$t.'%';

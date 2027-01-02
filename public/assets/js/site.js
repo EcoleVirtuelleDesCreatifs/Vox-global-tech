@@ -201,7 +201,7 @@
       var url = b.getAttribute("data-url"), title = b.getAttribute("data-title");
       if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
       var done = function () { $("span", b).textContent = "Lien copié"; toast("Lien copié dans le presse-papiers"); setTimeout(function () { $("span", b).textContent = "Partager"; }, 2500); };
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, done); else { prompt("Copiez le lien :", url); }
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt("Copiez le lien :", url); }); else { prompt("Copiez le lien :", url); }
     });
   });
 

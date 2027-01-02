@@ -40,7 +40,8 @@ class CommentController extends Controller
     {
         $data = $r->validate(['text' => 'required|string|min:2|max:2000'], ['text.required' => 'Écrivez une réponse.']);
         $user = $r->user();
-        $comment->replies()->create(['article_id' => $comment->article_id, 'user_id' => $user->id, 'name' => $user->name.' · '.setting('name'),
+        // Le site n'affiche qu'un niveau de réponses : répondre à une réponse la range sous le commentaire d'origine
+        Comment::create(['parent_id' => $comment->parent_id ?? $comment->id, 'article_id' => $comment->article_id, 'user_id' => $user->id, 'name' => $user->name.' · '.setting('name'),
             'email' => $user->email, 'text' => $data['text'], 'status' => 'approuvé']);
         if ($comment->status === 'en attente') $comment->update(['status' => 'approuvé']);
         ActivityLog::record('a répondu à un commentaire de '.$comment->name);

@@ -79,7 +79,7 @@ class FormController extends Controller
         if ($sub->exists && $sub->isActive()) {
             return back()->with('nl_ok', 'Vous êtes déjà inscrit·e à la Newsletter VOX. Merci de votre fidélité !');
         }
-        $sub->fill(['source' => $sub->source ?: $source, 'unsubscribed_at' => null])->save();
+        $sub->fill(['source' => $sub->source ?: $source])->save(); // une personne désinscrite ne revient qu'en confirmant elle-même
         Notifier::send($sub->email, new VoxMail(
             'Confirmez votre inscription à la Newsletter VOX',
             'Plus qu’un clic pour recevoir la Newsletter VOX',

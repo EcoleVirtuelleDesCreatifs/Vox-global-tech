@@ -221,7 +221,12 @@
       api(box.dataset.uploadUrl, d).then(function (r) {
         var p = document.createElement("p"), img = document.createElement("img"); img.src = r.files[0].url; img.alt = ""; p.appendChild(img);
         addAfter(p); caret(p.nextElementSibling); return alt(img);
-      }).catch(function () { message("L’image n’a pas pu être envoyée. Réessayez avec une image plus légère."); }).then(function () { page.classList.remove("busy"); });
+      }).catch(function (r) {
+        var why = { 401: "Votre session a expiré : ouvrez la connexion dans un autre onglet, puis réessayez.", 403: "L’hébergeur ou vos droits bloquent cet envoi (code 403). Renommez l’image simplement, par exemple photo.jpg, puis réessayez.",
+          413: "Image trop lourde pour l’hébergement.", 419: "Votre session a expiré : copiez votre texte, rechargez la page, puis réessayez.", 429: "Trop d’envois à la suite : patientez une minute." }[r && r.status];
+        if (r && r.status === 422) return r.json().then(function (d) { var k = Object.keys(d.errors || {})[0]; message(k ? d.errors[k][0] : "Image refusée."); }, function () { message("Image refusée."); });
+        message(why || "L’image n’a pas pu être envoyée" + (r && r.status ? " (code " + r.status + ")" : "") + ". Votre texte est conservé.");
+      }).then(function () { page.classList.remove("busy"); });
     }
 
     function toggleSource() {

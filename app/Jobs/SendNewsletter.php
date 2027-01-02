@@ -37,11 +37,13 @@ class SendNewsletter implements ShouldQueue
                     try {
                         Mail::to($s->email)->send(new NewsletterIssue($nl, $d, $s));
                     } catch (Throwable $e) {
+                        $d->delete(); // non parti : ni compté, ni bloqué pour un prochain essai
                         Log::warning('Newsletter '.$nl->id.' → '.$s->email.' : '.$e->getMessage());
                     }
                 }
             }
         });
-        $nl->update(['status' => 'Envoyée', 'sent_at' => now(), 'recipients' => $nl->deliveries()->count()]);
+        $sent = $nl->deliveries()->count();
+        $nl->update($sent ? ['status' => 'Envoyée', 'sent_at' => now(), 'recipients' => $sent] : ['status' => 'Échec', 'recipients' => 0]);
     }
 }

@@ -49,7 +49,7 @@ Tableau de bord, statistiques détaillées (export CSV), articles (création, pr
 | Images | GD : redimensionnement + WebP, images de partage 1200×630 générées par article |
 | E-mails | Mailables Laravel, file d'attente `database`, SMTP au choix (Brevo, Mailgun, Postmark, SMTP de l'hébergeur…) |
 | Tâches | Planificateur Laravel (une seule ligne de cron) |
-| Tests | PHPUnit 12 — 49 tests, 424 assertions · intégration continue GitHub Actions |
+| Tests | PHPUnit 12 — 172 tests · intégration continue GitHub Actions |
 
 Aucune étape de compilation front (pas de Node requis en production).
 
@@ -130,7 +130,7 @@ Elle assure :
 | Purge RGPD : statistiques > 13 mois, messages > 3 ans, inscriptions non confirmées > 30 jours (`vox:prune`) | tous les jours, 3 h 15 |
 | Nettoyage des jetons de réinitialisation et des tâches en échec | régulier |
 
-Sans cron, le site reste fonctionnel (les articles programmés apparaissent à l'heure prévue), mais les e-mails restent en attente : dans ce cas, mettez `QUEUE_CONNECTION=sync`.
+Sans cron, le site reste fonctionnel (les articles programmés apparaissent à l'heure prévue), et les e-mails partent directement, juste après la réponse au visiteur. En revanche, la newsletter, les rapports et les alertes de campagne ont besoin du cron.
 
 ---
 
@@ -200,7 +200,7 @@ Google Analytics 4 ou Matomo peuvent être ajoutés en complément si nécessair
 ## Tests et diagnostic
 
 ```bash
-php artisan test          # 49 tests : site, SEO/GEO, formulaires, e-mails, admin, droits, tâches planifiées
+php artisan test          # 172 tests : site, SEO/GEO, formulaires, e-mails, admin, droits, tâches planifiées
 php artisan vox:diagnostic   # diagnostic serveur, sécurité, e-mails, SEO, GEO, qualité éditoriale (score /100)
 ```
 
@@ -222,6 +222,7 @@ Sécurité : CSRF, limitation de débit (formulaires, connexion, recherche), pot
 | Gérer les publicités | ✓ | – | – | – | ✓ |
 | Envoyer la newsletter | ✓ | ✓ | – | – | – |
 | Voir les statistiques | ✓ | ✓ | ✓ | – | ✓ |
+| Traiter les propositions et supprimer les messages | ✓ | ✓ | – | – | – |
 | Gérer les utilisateurs | ✓ | – | – | – | – |
 | Modifier les réglages | ✓ | – | – | – | – |
 

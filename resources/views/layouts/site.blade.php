@@ -62,7 +62,7 @@ if(m)location.replace('/'+m[1]+'/'+m[2]);else if(s[h]&&location.pathname==='/')l
   <div class="ub"><div class="wrap ub-in">
     <span class="ub-date">{{ ucfirst(now()->locale('fr')->translatedFormat('l j F Y')) }}</span>
     <span class="ub-sig d-none d-xl-inline">Révéler les talents · Explorer les innovations · Décrypter la Tech</span>
-    <nav class="ub-links" aria-label="Accès rapides"><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('dossiers') }}" class="d-none d-sm-inline">Dossiers spéciaux</a><a href="{{ route('annoncer') }}" class="d-none d-md-inline">Annonceurs</a></nav>
+    <nav class="ub-links" aria-label="Accès rapides"><a href="{{ route('newsletter') }}">Newsletter VOX</a><a href="{{ route('dossiers') }}" class="d-none d-sm-inline">Dossiers spéciaux</a><a href="{{ route('annoncer') }}" class="d-none d-md-inline">Annonceurs</a><a href="{{ route('proposer') }}" class="ub-cta">Proposer un talent</a></nav>
   </div></div>
 
   <header class="mh" id="mh">
