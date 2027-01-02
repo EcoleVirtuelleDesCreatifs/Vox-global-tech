@@ -130,7 +130,7 @@ Elle assure :
 | Purge RGPD : statistiques > 13 mois, messages > 3 ans, inscriptions non confirmées > 30 jours (`vox:prune`) | tous les jours, 3 h 15 |
 | Nettoyage des jetons de réinitialisation et des tâches en échec | régulier |
 
-Sans cron, le site reste fonctionnel (les articles programmés apparaissent à l'heure prévue), mais les e-mails restent en attente : dans ce cas, mettez `QUEUE_CONNECTION=sync`.
+Sans cron, le site reste fonctionnel (les articles programmés apparaissent à l'heure prévue), et les e-mails partent directement, juste après la réponse au visiteur. En revanche, la newsletter, les rapports et les alertes de campagne ont besoin du cron.
 
 ---
 

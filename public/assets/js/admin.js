@@ -122,7 +122,10 @@
     $$("input[type=search]", f).forEach(function (i) { i.addEventListener("input", deb); });
   });
   $$("form[data-upload] input[type=file]").forEach(function (i) {
-    i.addEventListener("change", function () { if (i.files.length) { toast("Envoi de " + i.files.length + " fichier(s)…"); i.form.submit(); } });
+    i.addEventListener("change", function () { if (!i.files.length) return;
+      var big = 0, sum = 0; Array.prototype.forEach.call(i.files, function (x) { sum += x.size; if (x.size > 10485760) big++; });
+      if (i.files.length > 20 || big || sum > 62914560) { toast(big ? "10 Mo maximum par fichier." : "20 fichiers et 60 Mo maximum par envoi : faites-le en plusieurs fois."); i.value = ""; return; }
+      toast("Envoi de " + i.files.length + " fichier(s)…"); i.form.submit(); });
   });
 
   /* ---------- Actions groupées ---------- */

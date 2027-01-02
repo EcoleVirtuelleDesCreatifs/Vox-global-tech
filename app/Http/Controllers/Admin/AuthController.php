@@ -77,10 +77,13 @@ class AuthController extends Controller
     {
         $r->validate(['email' => 'required|email']);
         try {
-            Password::broker(User::passwordBroker(User::where('email', $r->input('email'))->first()))->sendResetLink($r->only('email'));
+            $user = User::where('email', $r->input('email'))->first();
+            if ($user?->active) { // un compte désactivé ne reçoit pas de lien
+                Password::broker(User::passwordBroker($user))->sendResetLink($r->only('email'));
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Réinitialisation impossible : '.$e->getMessage());
-            if ($user = User::where('email', $r->input('email'))->first()) Password::deleteToken($user);
+            if (! empty($user)) Password::broker(User::passwordBroker($user))->deleteToken($user);
         }
 
         // Réponse identique que le compte existe ou non (pas de divulgation)
@@ -99,7 +102,11 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers(), LeakedPassword::rule()],
         ], ['password.confirmed' => 'Les deux mots de passe ne correspondent pas.', 'password.min' => '8 caractères minimum.']);
 
-        $status = Password::broker(User::passwordBroker(User::where('email', $r->input('email'))->first()))->reset($r->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
+        $account = User::where('email', $r->input('email'))->first();
+        if ($account && ! $account->active) {
+            return back()->withErrors(['email' => 'Ce compte est désactivé. Contactez un administrateur.']);
+        }
+        $status = Password::broker(User::passwordBroker($account))->reset($r->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
             $user->forceFill(['password' => $password, 'remember_token' => Str::random(60), 'email_verified_at' => $user->email_verified_at ?? now()])->save();
             $user->closeSessions();
             event(new PasswordReset($user));

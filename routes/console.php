@@ -275,7 +275,12 @@ Artisan::command('vox:images', function () {
             imagepalettetotruecolor($im);
             imagealphablending($im, false);
             imagesavealpha($im, true);
-            \App\Services\MediaUploader::encode($im, $full);
+            try {
+                \App\Services\MediaUploader::encode($im, $full);
+            } catch (\Throwable) {
+                $disk->put($file, $backup->get($copy));
+                continue;
+            }
             imagedestroy($im);
             clearstatcache();
             if ($disk->size($file) >= $old) $disk->put($file, $backup->get($copy));

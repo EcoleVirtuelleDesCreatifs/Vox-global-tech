@@ -96,9 +96,9 @@ class Diagnostic
         $m = config('mail.default');
         $out[] = $this->c(! in_array($m, ['log', 'array'], true) ? 'ok' : 'warn', 'Envoi des e-mails', in_array($m, ['log', 'array'], true) ? 'Pilote « '.$m.' » : les e-mails sont écrits dans les journaux, pas envoyés. Configurez MAIL_* (SMTP).' : 'Pilote '.$m.' · expéditeur '.config('mail.from.address'));
         $q = config('queue.default');
-        $pending = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
+        $pending = Schema::hasTable('jobs') ? DB::table('jobs')->where('queue', 'default')->count() : 0;
         $failed = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
-        $out[] = $this->c($pending < 50 ? 'ok' : 'warn', 'File d’attente ('.$q.')', $q === 'sync' ? 'Envoi immédiat.' : $pending.' tâche(s) en attente · traitée(s) par la tâche planifiée chaque minute.');
+        $out[] = $this->c($pending < 50 ? 'ok' : 'warn', 'File d’attente ('.$q.')', $q === 'sync' ? 'Envoi immédiat.' : $pending.' tâche(s) en attente · '.(Notifier::workerAlive() ? 'traitée(s) par la tâche planifiée chaque minute.' : 'la tâche planifiée est arrêtée : les nouveaux e-mails partent directement.'));
         $out[] = $this->c($failed === 0 ? 'ok' : 'warn', 'Tâches en échec', $failed ? $failed.' échec(s) : php artisan queue:retry all' : 'Aucune.');
         $hb = Cache::get('vox.scheduler.heartbeat');
         $out[] = $this->c($hb && now()->diffInMinutes($hb, true) < 10 ? 'ok' : 'warn', 'Tâche planifiée (cron)', $hb ? 'Dernier passage : '.\Illuminate\Support\Carbon::parse($hb)->diffForHumans() : 'Jamais vue : ajoutez « * * * * * php '.base_path('artisan').' schedule:run » au cron.');
